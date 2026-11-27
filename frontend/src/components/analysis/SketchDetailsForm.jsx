@@ -4,15 +4,15 @@ import LocationSearchField from '../common/LocationSearchField'
 import LocationMap from '../common/LocationMap'
 import { DetailsVoiceNotes, KeepPrivateToggle } from '../common/SketchNotes'
 
-export const NOTE_LIMIT = 500
+const NOTE_LIMIT = 500
 
-export function locationText(location) {
+function locationText(location) {
   if (!location) return ''
   return location.label || `${location.lat.toFixed(4)}, ${location.lon.toFixed(4)}`
 }
 
 // Who sees a shared sketch (backend app/core/visibility.py).
-export const VISIBILITY = [
+const VISIBILITY = [
   { key: 'members', label: 'All sketchers', note: 'Every signed-in sketcher can see it. Visitors see only a small part of the final.' },
   { key: 'followers', label: 'My followers', note: 'Only sketchers who follow you can see it.' },
   { key: 'private', label: 'Only me', note: 'No one else can see it.' },
@@ -21,21 +21,18 @@ const GLAZE_URL = 'https://glaze.cs.uchicago.edu/' // eslint-disable-line no-unu
 
 /**
  * The Details panel: scene title, location, event, field note and voice
- * notes, who can see it. Shared by Edit Sketch and Capture (design doc,
- * item 57). The state and autosave are useSketchDetails (d).
+ * notes, who can see it: Capture's More (design doc, item 57). The state
+ * and autosave are useSketchDetails (d). Capture has its own footer.
  *
- * chips: shown at the top (Edit Sketch's style and scene type).
- * extra: shown after the field note (Capture's "What you draw with").
+ * extra: shown after the field note ("What you draw with").
  * locationUnchanged: the location is still the one the photo gave.
- * footer: the "Changes save as you type" line (Capture has its own footer).
  */
-export default function SketchDetailsForm({ d, sketch, chips = null, extra = null, locationUnchanged = false, deleteError = null, footer = true }) {
+export default function SketchDetailsForm({ d, sketch, extra = null, locationUnchanged = false }) {
   return (
     <>
       <div className="sc-panel-body gap-[18px]">
         {/* The panel's title, as on the Color panel (November 27, 2026). */}
         <h3 className="text-white">About the sketch</h3>
-        {chips}
 
         <label className="flex flex-col gap-2">
           <span className="sc-field-label">Scene title <span aria-hidden="true">*</span></span>
@@ -178,17 +175,7 @@ export default function SketchDetailsForm({ d, sketch, chips = null, extra = nul
         */}
 
         {d.saveError && <p className="text-base text-accent">{d.saveError}</p>}
-        {deleteError && <p className="text-base text-accent">{deleteError}</p>}
-        
       </div>
-      {footer && (
-        <div className="sc-footer">
-          {/* Details save as you type, like the other tabs. */}
-          <span className={`text-base text-sc-text3 ${d.saving ? 'animate-pulse' : ''}`}>
-            {d.saving ? 'Saving…' : d.savedJustNow ? 'Saved' : 'Changes save as you type.'}
-          </span>
-        </div>
-      )}
     </>
   )
 }

@@ -99,13 +99,21 @@ _reading: set[str] = set()
 _again: set[str] = set()
 
 
+# A read whose plan changed while it ran (QA, November 27, 2026) reads
+# again, at most this many times in all; then the read counts as failed
+# and Tips offers Try again.
+MAX_READS = 3
+
+
 async def _read_plan_in_background(sketch_id: str, sketcher_id: str) -> None:
     try:
-        while True:
+        for _ in range(MAX_READS):
             _again.discard(sketch_id)
             status = await _read_once(sketch_id, sketcher_id)
-            if sketch_id not in _again:
+            if status != "stale" and sketch_id not in _again:
                 break
+        if status == "stale":
+            status = "failed"
         # plan_status stays pending until the last read ends.
         db = SessionLocal()
         try:
@@ -121,11 +129,17 @@ async def _read_plan_in_background(sketch_id: str, sketcher_id: str) -> None:
 
 
 async def _read_once(sketch_id: str, sketcher_id: str) -> str:
-    """One read: "done" or "failed"."""
+    """One read: "done", "failed", or "stale" when the saved plan read is
+    not for the sketch as it is now (it changed while the read ran)."""
     db = SessionLocal()
     try:
         await scene_analysis(sketch_id=sketch_id, db=db, sketcher_id=sketcher_id)
         await marks_analysis(sketch_id=sketch_id, media=None, db=db, sketcher_id=sketcher_id)
+        db.expire_all()
+        sketch = db.query(Sketch).filter(Sketch.id == sketch_id).first()
+        scene = cached_scene(sketch) if sketch is not None else None
+        if scene is None or (scene.get(CACHE_KEY) or {}).get("fingerprint") != service.fingerprint(sketch, scene):
+            return "stale"
         return "done"
     except Exception:  # a sketch deleted meanwhile lands here too
         logger.exception("Plan read failed for sketch %s", sketch_id)

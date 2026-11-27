@@ -193,23 +193,31 @@ export default function Capture() {
     const justTaken = Date.now() - picked.lastModified < JUST_TAKEN_MS
     // Asked now, while the photo is prepared. Library photos never ask.
     const position = justTaken ? devicePosition() : null
+    // Replacing: the old photo, crop and strokes stay on screen until the
+    // new photo is saved, and stay for good if it fails (QA, November 27,
+    // 2026). A first photo shows at once.
+    const replacing = sketchId
+    let url = null
+    const show = () => {
+      if (replacing) startOver()
+      setPreview((old) => { if (old) URL.revokeObjectURL(old); return url })
+    }
     try {
       // A photo just taken goes up at 2400 px (November 19, 2026). Library
       // photos go as they are: their location is read from the file.
       const f = justTaken ? await shrinkPhoto(picked) : picked
       if (pick !== pickRef.current) return
-      const url = await previewUrl(f)
+      url = await previewUrl(f)
       if (pick !== pickRef.current) return URL.revokeObjectURL(url)
-      // Replacing: the old crop and strokes go with the old photo.
-      const replacing = sketchId
-      if (replacing) startOver()
-      setPreview((old) => { if (old) URL.revokeObjectURL(old); return url })
+      if (!replacing) show()
       setUploading(true)
       const form = new FormData()
       form.append('image', f)
       if (editing) {
         const { data } = await api.post(`/api/sketches/${sketchId}/photo`, form)
-        if (pick === pickRef.current) setSketch((prev) => ({ ...prev, ...data, plan_read: null, focal_suggestions: [] }))
+        if (pick !== pickRef.current) return
+        show()
+        setSketch((prev) => ({ ...prev, ...data, plan_read: null, focal_suggestions: [] }))
         return
       }
       if (captureEvent?.id) form.append('event_id', captureEvent.id)
@@ -224,8 +232,10 @@ export default function Capture() {
       const { data } = await api.post('/api/sketches', form)
       if (replacing) api.delete(`/api/sketches/${replacing}`).catch(() => { /* best effort */ })
       if (pick !== pickRef.current) return
+      if (replacing) show()
       setSketch({ ...data, is_owner: true })
     } catch (err) {
+      if (replacing && url) URL.revokeObjectURL(url)
       if (pick === pickRef.current) setError(err.response?.data?.detail || 'Could not save this photo.')
     } finally {
       if (pick === pickRef.current) setUploading(false)
@@ -378,6 +388,10 @@ export default function Capture() {
     await saveCrop()
     await saveMarks()
     await saveMedia()
+    // Value and Color save as they change; a change still waiting, or a
+    // save that failed, counts here too (QA, November 27, 2026).
+    await value.flush()
+    await color.flush()
     return true
   }
 
@@ -514,7 +528,7 @@ export default function Capture() {
     )
   } else if (tool === 'details' && sketch) {
     panel = (
-      <SketchDetailsForm d={details} sketch={sketch} footer={false}
+      <SketchDetailsForm d={details} sketch={sketch}
         locationUnchanged={Boolean(details.location && sketch.location && details.location.lat === sketch.location.lat && details.location.lon === sketch.location.lon)}
         extra={<MediaPicker picks={media} onToggle={toggleMedia} />}
       />
