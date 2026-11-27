@@ -25,7 +25,6 @@ export function useSketchDetails({ sketchId, sketch, setSketch, enabled }) {
   const [eventError, setEventError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
-  const [savedJustNow, setSavedJustNow] = useState(false)
 
   function seed(from) {
     setTitle(from.title || '')
@@ -94,8 +93,6 @@ export function useSketchDetails({ sketchId, sketch, setSketch, enabled }) {
         location,
       })
       setSketch((prev) => ({ ...prev, ...data }))
-      setSavedJustNow(true)
-      setTimeout(() => setSavedJustNow(false), 2000)
       return true
     } catch (err) {
       setSaveError(err.response?.data?.detail || 'Could not save these changes.')
@@ -126,6 +123,6 @@ export function useSketchDetails({ sketchId, sketch, setSketch, enabled }) {
     title, setTitle, fieldNotes, setFieldNotes, recordRequest, setRecordRequest,
     visibility, setVisibility, glazed, setGlazed, location, setLocation,
     editingLocation, setEditingLocation, linkable, eventError, changeEvent,
-    saving, saveError, savedJustNow, dirty, save, flush,
+    saving, saveError, dirty, save, flush,
   }
 }

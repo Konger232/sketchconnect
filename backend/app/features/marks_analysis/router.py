@@ -78,11 +78,13 @@ async def save_media(
 logger = logging.getLogger(__name__)
 
 
-async def read_now(db: Session, sketch: Sketch) -> None:
-    """Read the scene and the plan, unless the cache already matches."""
+async def read_now(db: Session, sketch: Sketch) -> bool:
+    """Read the scene and the plan, unless the cache already matches.
+    False when the sketch changed while the call ran: the result was for
+    the old plan and was not saved."""
     fingerprint = service.fingerprint(sketch)
     if (sketch.cached_scene_analysis or {}).get("fingerprint") == fingerprint:
-        return
+        return True
     if not sketch.reference_image_url:
         raise ValueError("This sketch has no reference photo on file")
     photo = (await run_in_threadpool(storage.open_image, sketch.reference_image_url)).convert("RGB")
@@ -97,7 +99,7 @@ async def read_now(db: Session, sketch: Sketch) -> None:
     # the new one.
     db.refresh(sketch)
     if service.fingerprint(sketch) != fingerprint:
-        return
+        return False
     # Fill a missing title from the AI's suggestion, so the sketch isn't
     # "Untitled sketch" on the home feed. Never overwrites one.
     if result["suggested_title"] and not sketch.title:
@@ -125,6 +127,7 @@ async def read_now(db: Session, sketch: Sketch) -> None:
             print(f"[plan_read] report: {path}")
         except Exception as exc:  # a report must never break the read
             print(f"[plan_read] report failed: {exc}")
+    return True
 
 
 # One read per sketch at a time (QA CAP-07, November 27, 2026). Opening
@@ -137,13 +140,21 @@ _reading: set[str] = set()
 _again: set[str] = set()
 
 
+# A read whose plan changed while it ran (QA, November 27, 2026) reads
+# again, at most this many times in all; then the read counts as failed
+# and Tips offers Try again.
+MAX_READS = 3
+
+
 async def _read_plan_in_background(sketch_id: str) -> None:
     try:
-        while True:
+        for _ in range(MAX_READS):
             _again.discard(sketch_id)
             status = await _read_once(sketch_id)
-            if sketch_id not in _again:
+            if status != "stale" and sketch_id not in _again:
                 break
+        if status == "stale":
+            status = "failed"
         # plan_status stays pending until the last read ends.
         db = SessionLocal()
         try:
@@ -159,14 +170,14 @@ async def _read_plan_in_background(sketch_id: str) -> None:
 
 
 async def _read_once(sketch_id: str) -> str:
-    """One read: "done" or "failed"."""
+    """One read: "done", "failed", or "stale" when the sketch changed while
+    it ran."""
     db = SessionLocal()
     try:
         sketch = db.query(Sketch).filter(Sketch.id == sketch_id).first()
         if sketch is None:  # deleted meanwhile
             return "failed"
-        await read_now(db, sketch)
-        return "done"
+        return "done" if await read_now(db, sketch) else "stale"
     except Exception:
         logger.exception("Plan read failed for sketch %s", sketch_id)
         db.rollback()

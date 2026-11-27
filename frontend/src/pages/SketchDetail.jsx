@@ -131,12 +131,15 @@ export default function SketchDetail() {
   }, [sketchId, user?.id, sketchesVersion])
   useEffect(() => { setFavs(profile?.favorite_paints || []) }, [profile?.favorite_paints])
 
-  // While the critique runs, check back every few seconds until it lands.
+  // While the critique or the plan read runs, check back every few seconds
+  // until it lands. Done in Capture opens this page before the tips are
+  // ready (QA, November 27, 2026).
+  const waiting = s?.critique_status === 'pending' || s?.plan_status === 'pending'
   useEffect(() => {
-    if (s?.critique_status !== 'pending') return
+    if (!waiting) return
     const timer = setInterval(() => { reload().catch(() => {}) }, 4000)
     return () => clearInterval(timer)
-  }, [s?.critique_status, sketchId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [waiting, sketchId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const viewer = s?.is_owner ? 'owner' : user ? 'member' : 'visitor'
   const nearbyItems = useMemo(() => nearby.map((n) => ({

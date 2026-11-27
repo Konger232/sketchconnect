@@ -29,20 +29,32 @@ export function useValueTool({ sketchId, sketch, active, enabled, photoKey }) {
     // A sketch saved with 9 values, from before 9 was dropped, shows 7.
     if (sketch?.value_levels) setLevels(Math.min(7, sketch.value_levels))
   }, [sketch?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const photoRef = useRef(photoKey)
+  photoRef.current = photoKey
   useEffect(() => { setStudies({}) }, [photoKey])
 
   // The value study for the picked number of values, fetched once each.
+  // An answer for a photo or crop changed meanwhile is dropped (QA,
+  // November 27, 2026): it would show the old crop's values.
   useEffect(() => {
     if (!active || !enabled || !sketchId || studies[levels]) return
     setError(null)
+    const asked = photoKey
     api.get(`/api/sketches/${sketchId}/value-study`, { params: { levels, scale: true } })
-      .then(({ data }) => setStudies((m) => ({ ...m, [levels]: data })))
-      .catch(() => setError('Could not read the values right now.'))
-  }, [active, levels, enabled, sketchId, studies]) // eslint-disable-line react-hooks/exhaustive-deps
+      .then(({ data }) => { if (photoRef.current === asked) setStudies((m) => ({ ...m, [levels]: data })) })
+      .catch(() => { if (photoRef.current === asked) setError('Could not read the values right now.') })
+  }, [active, levels, enabled, sketchId, studies, photoKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The pick saves at once. flush() waits for it, so Done and closing know
+  // whether it saved (QA, November 27, 2026).
+  const savingRef = useRef(null)
   function pick(n) {
     setLevels(n)
-    api.put(`/api/sketches/${sketchId}/studies`, { value_levels: n }).catch(() => {})
+    savingRef.current = api.put(`/api/sketches/${sketchId}/studies`, { value_levels: n })
+    savingRef.current.catch(() => setError('Could not save the number of values.'))
+  }
+  async function flush() {
+    if (savingRef.current) await savingRef.current
   }
 
   const study = studies[levels]
@@ -52,7 +64,7 @@ export function useValueTool({ sketchId, sketch, active, enabled, photoKey }) {
       : <div className="flex min-h-[40vh] flex-1 animate-pulse items-center justify-center text-md text-sc-text3">Reading the values…</div> },
     { key: 'photo', label: 'Reference photo', content: <StripImage src={photo} alt="Reference photo" grid /> },
   ]
-  return { levels, pick, study, error, panels }
+  return { levels, pick, study, error, panels, flush }
 }
 
 export function useColorTool({ sketchId, sketch, enabled }) {
@@ -78,12 +90,27 @@ export function useColorTool({ sketchId, sketch, enabled }) {
       .then((prof) => setKitPaints(kitPaintList(prof.data.favorite_paints || [], prof.data.palette_layout)))
   }, [kitPaints, enabled])
 
-  // The mask saves itself a moment after a change ends.
+  // The mask saves itself a moment after a change ends. flush() saves a
+  // change still waiting and resolves once it is saved, or throws, so Done
+  // and closing know (QA, November 27, 2026).
+  const waitingRef = useRef(null) // the change not yet sent
+  const sendingRef = useRef(null) // the last save, in flight or done
+  function send() {
+    const body = waitingRef.current
+    waitingRef.current = null
+    sendingRef.current = api.put(`/api/sketches/${sketchId}/studies`, { gamut_mask: body })
+    sendingRef.current.catch(() => {})
+    return sendingRef.current
+  }
   function save(nextShapes, sw) {
     clearTimeout(saveRef.current)
-    saveRef.current = setTimeout(() => {
-      api.put(`/api/sketches/${sketchId}/studies`, { gamut_mask: { shapes: nextShapes, swatches: sw } }).catch(() => {})
-    }, 400)
+    waitingRef.current = { shapes: nextShapes, swatches: sw }
+    saveRef.current = setTimeout(send, 400)
+  }
+  async function flush() {
+    clearTimeout(saveRef.current)
+    if (waitingRef.current) await send()
+    else if (sendingRef.current) await sendingRef.current
   }
   function changeMask(next, { done } = {}) {
     setShapes(next)
@@ -139,5 +166,5 @@ export function useColorTool({ sketchId, sketch, enabled }) {
     onPickTile: pickTile, marked: swatches, onRemoveSwatch: () => dropSwatch(sample?.hex),
     isSwatch: sample?.from === 'wheel' && swatches.some((s) => s.hex === sample.hex),
   }
-  return { loaded: kitPaints !== null, panelProps, panels }
+  return { loaded: kitPaints !== null, panelProps, panels, flush }
 }
