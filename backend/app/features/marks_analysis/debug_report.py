@@ -1,5 +1,5 @@
 """
-DEBUG=true only: one HTML page per marks analysis call that reached
+DEBUG=true only: one HTML page per plan read call that reached
 Gemini, at debug_out/marks_report_<sketch>.html (git-ignored). It shows
 what Gemini was given and what came back, in order:
 
@@ -8,7 +8,7 @@ what Gemini was given and what came back, in order:
      started.
   2. The strokes in the order drawn: when each started, how long it took,
      what the geometry made of it (kind, guide, big, shape), and Gemini's
-     reading (traces, element, role, fit). Erased strokes are listed too,
+     reading (traces, element, role, depth). Erased strokes are listed too,
      though they are not sent.
   3. The shapes and links, exactly as sent ($groups), then the areas the
      backend built from Gemini's depths, and why each join happened.
@@ -102,7 +102,7 @@ def write_report(sketch, photo: Image.Image, plan, prompt: str, raw_text: str | 
             f"<td>{_e(f['kind'] if f else '')}</td><td>{_e(', '.join(flags))}</td>"
             f"<td>{_e(shape_of.get(mid, ''))}</td><td>{_e(area_of.get(mid, ''))}</td>"
             f"<td>{_e(r.get('traces'))}</td><td>{_e(r.get('element'))}</td><td>{_e(r.get('role'))}</td>"
-            f"<td>{_e(r.get('fit'))}</td><td>{_e(r.get('depth'))}</td></tr>"
+            f"<td>{_e(r.get('depth'))}</td></tr>"
         )
 
     # 4. The plan read, in card order.
@@ -161,14 +161,13 @@ details summary{{cursor:pointer;font-weight:600}}
 
 <h2>2. Strokes, in the order drawn</h2>
 <table><tr><th>#</th><th>id</th><th>started</th><th>took</th><th>kind</th><th>flags</th><th>shape</th><th>area</th>
-<th>Gemini: traces</th><th>element</th><th>role</th><th>fit</th><th>depth</th></tr>{''.join(rows)}</table>
+<th>Gemini: traces</th><th>element</th><th>role</th><th>depth</th></tr>{''.join(rows)}</table>
 <p class=muted>"guide": a straight line 500 units or longer. "big": a box over 700 in one direction or over 500 in both. Neither ever joins a shape or an area.</p>
 
 <h2>3. Shapes, links and areas</h2>
 {_pre(mark_geometry.groups_text(geo))}
 <p><b>Areas</b> (built after the call, from Gemini's depths): {_e(areas)}</p>
 <ul>{joins}</ul>
-<p>Gemini's stroke order note: <i>{_e(cleaned.get('stroke_order_note'))}</i></p>
 
 <h2>4. The plan read, in card order</h2>
 <table><tr><th>principle</th><th>strokes</th><th>elements</th><th>why</th><th>tips</th><th>highlight</th></tr>{''.join(p_rows)}</table>

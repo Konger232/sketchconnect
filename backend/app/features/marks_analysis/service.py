@@ -1,24 +1,27 @@
 """
-Marks analysis call (design doc, Section 11, items 20 and 25). Reads the
-sketcher's plan (their strokes) through the Elements x Principles matrix
-(app/core/design_fundamentals.json) and reads it back (item 25, the plan
-read): every principle in a group (strong, moderate, none), with its
-strokes, elements, a why and tips, and relationships inside the principles
-they belong to. Also one reading per stroke (what it traces, element, role,
-fit, depth). The question flow of items 17 to 20 (mark_meaning,
-relationship, principle_intent, unseen) left New Sketch on October 11,
-2026; only the missed focal area question stays, from the scene analysis.
+The plan read: one AI call for the scene and the sketcher's plan (design
+doc, items 25 and 56). Since November 27, 2026 it replaces two calls, the
+scene analysis (photo only) and the marks analysis (the plan), which ran
+one after the other in the background. Both read the same photo, so one
+call sends it once and waits once.
 
-Runs after the strokes and the media card. The scene analysis call (photo
-only) has usually finished by then. This call reads its scene facts as
-text. Images sent, in order:
-  1. the clean cropped reference photo. Every coordinate comes from this one.
-  2. the planning image with each stroke's id at its start (core/composite.py).
+Returns, from one prompt (prompts/plan_read.md):
+  - the scene: scene_summary, scene_type, suggested_title, focal_regions
+  - the plan: one reading per stroke (traces, element, role, depth), and
+    the plan read: every principle in a group (strong, moderate, none),
+    with its strokes, elements, a why and tips, and relationships inside
+    the principles they belong to.
+With no strokes, only the scene is read.
 
-After the call, the backend joins the strokes into areas with the depths
-Gemini read (core/mark_geometry.areas) and checks the plan read
-(plan_read.clean). The HTTP route, caching and database writes are in
-router.py.
+Images sent, in order:
+  1. the cropped reference photo. Every coordinate comes from this one.
+  2. with strokes only: the planning image with each stroke's id at its
+     start (core/composite.py).
+
+After the call the backend works out which focal areas no stroke touches
+(focal_list), joins the strokes into areas with the depths Gemini read
+(core/mark_geometry.areas) and checks the plan read (plan_read.clean).
+The HTTP route, the cache and the database writes are in router.py.
 """
 import hashlib
 import json
@@ -28,22 +31,25 @@ from pathlib import Path
 
 from PIL import Image
 
-from config import DEBUG, MARKS_THINKING, MAX_FOCAL_SUGGESTIONS, MAX_MARK_MEANING_QUESTIONS
+from config import (DEBUG, MAX_FOCAL_REGIONS, MAX_FOCAL_SUGGESTIONS, MAX_IMAGE_DIMENSION,
+                    MAX_MARK_MEANING_QUESTIONS, PLAN_THINKING)
 from app.core import composite, debug, mark_geometry
 from app.core import design_fundamentals as df
 from app.core.gemini_service import call_gemini_json_with_raw
 from app.core.prompt_loader import render_prompt
+from app.core.schemas import FocalRegion
 from app.features.marks_analysis import plan_read, question_bank
-from app.features.scene_analysis import service as scene_service
+from app.features.sketches.focal_pairing import region_anchor, unmarked_region_indices
+from app.features.sketches.schemas import SketcherFocalPointInput
 
 PROMPTS = Path(__file__).parent / "prompts"
 
 # Bump when the cleaned result changes shape. Part of the cache fingerprint.
-ANALYSIS_VERSION = 16  # 16: the plan read replaces the question flow (item 25), depth per stroke, areas, media; 15: line strong on rhythm and variety, form matches shape on every principle; 14: contrast split by element (value, color, texture, space; size is scale), color > balance strong; 13: three subjects (MAX_MARK_MEANING_QUESTIONS); 12: stroke roles defined in the prompt, measurement and alignment dropped; 11: with nothing selected, the guide asks about the shapes drawn first; 10: depth (foreground, middle, background) on objects and scene objects; 9: strokes that continue each other join one shape (JOIN_GAP); 8: AI writes all wording, bank sets types only, readings without names; 7: no style, photo-only scene facts; 6: 6: word limits; 5: subject kind, plain readings; 4: three-step guide (objects, relationships, principle steps); 3: unseen reticle
+ANALYSIS_VERSION = 17  # 17: one call for the scene and the plan (item 56), fit and stroke_order_note dropped, warmer tips; 16: the plan read replaces the question flow (item 25), depth per stroke, areas, media; 15: line strong on rhythm and variety, form matches shape on every principle; 14: contrast split by element (value, color, texture, space; size is scale), color > balance strong; 13: three subjects (MAX_MARK_MEANING_QUESTIONS); 12: stroke roles defined in the prompt, measurement and alignment dropped; 11: with nothing selected, the guide asks about the shapes drawn first; 10: depth (foreground, middle, background) on objects and scene objects; 9: strokes that continue each other join one shape (JOIN_GAP); 8: AI writes all wording, bank sets types only, readings without names; 7: no style, photo-only scene facts; 6: 6: word limits; 5: subject kind, plain readings; 4: three-step guide (objects, relationships, principle steps); 3: unseen reticle
 
 ROLES = ["perspective_guide", "eye_level", "ground_line", "contour", "big_shape",
          "gesture", "unclear"]
-FITS = ["close", "loose", "not_applicable"]
+SCENE_TYPES = ["architectural", "still_life_organic", "figure", "open_landscape", "mixed"]
 # How far back a stroke's subject sits in the scene (October 10, 2026).
 DEPTHS = ["foreground", "middle", "background"]
 # An id written into text the sketcher reads (m3, s1). Ids are never shown.
@@ -124,7 +130,7 @@ def selected_mark_ids(sketch) -> set[str]:
 
 def build_plan(sketch, framed_image: Image.Image | None = None) -> MarksPlan:
     marks = composite.visible_marks(sketch.marks)
-    aspect = scene_service.frame_aspect(sketch, framed_image)
+    aspect = frame_aspect(sketch, framed_image)
     debug.print_marks("marks_analysis", getattr(sketch, "id", None), sketch.marks, aspect)
     geo = mark_geometry.analyse(marks, aspect)
     image = None
@@ -152,21 +158,6 @@ def build_plan(sketch, framed_image: Image.Image | None = None) -> MarksPlan:
                      selected_shapes=shapes[:MAX_MARK_MEANING_QUESTIONS], first_shapes=first, aspect=aspect)
 
 
-def scene_facts(cached_scene: dict | None, sketch) -> str:
-    """The cached scene analysis as text: what this call needs, not the overlays."""
-    s = cached_scene or {}
-    lines = [f"- Scene type: {s.get('scene_type') or 'unknown'}"]
-    if s.get("scene_summary"):
-        lines.append(f"- Summary: {s['scene_summary']}")
-    regions = s.get("focal_regions") or []
-    unmarked = {sg["region_ref"] for sg in scene_service.build_focal_suggestions(
-        regions, sketch.focal_points, sketch.marks, s.get("frame_aspect", 1.0))} if regions else set()
-    for i, r in enumerate(regions):
-        state = "no mark sits on it" if i in unmarked else "marked"
-        lines.append(f"- Focal area: {r.get('label')} ({state}). {r.get('reason') or ''}".rstrip())
-    return "\n".join(lines)
-
-
 def media_of(sketch) -> list[str]:
     """The media card's picks (item 25), saved with the answers as one
     entry with key "media"."""
@@ -176,33 +167,61 @@ def media_of(sketch) -> list[str]:
     return []
 
 
-def build_prompt(plan: MarksPlan, cached_scene: dict | None, sketch, media: list[str] | None = None) -> str:
+def build_prompt(plan: MarksPlan, media: list[str]) -> str:
+    if plan.marks:
+        strokes = ("Strokes (marks), in the order drawn:\n" + mark_geometry.marks_table(plan.geo)
+                   + "\n\nShapes and links:\n" + mark_geometry.groups_text(plan.geo))
+    else:
+        strokes = "No strokes: the sketcher has not drawn a plan. Read the scene only."
     return render_prompt(
-        PROMPTS / "marks_analysis.md",
+        PROMPTS / "plan_read.md",
         fundamentals=df.render_text(),
         types=question_bank.render_types(),
-        scene_facts=scene_facts(cached_scene, sketch),
-        marks_table=mark_geometry.marks_table(plan.geo),
-        groups=mark_geometry.groups_text(plan.geo),
-        media=plan_read.media_text(media if media is not None else media_of(sketch)),
+        media=plan_read.media_text(media),
+        strokes=strokes,
     )
 
 
-def fingerprint(sketch, cached_scene: dict | None) -> str:
+def fingerprint(sketch) -> str:
     """
-    Changes when anything the call reads changes: the scene analysis it
-    builds on (photo and crop), the strokes (selection included), or the
-    media picks, which the tips follow. Prompted strokes ("Yes, add it")
-    come after the plan read, so they are left out: adopting a focal area
-    never starts a new read.
+    Changes when anything the call reads changes: the photo and its crop,
+    the strokes (selection included), or the media picks, which the tips
+    follow. Prompted strokes ("Yes, add it") come after the plan read, so
+    they are left out: adopting a focal area never starts a new read.
     """
     payload = {
         "version": ANALYSIS_VERSION,
-        "scene": (cached_scene or {}).get("photo_fingerprint"),
+        "reference": sketch.reference_image_url,
+        "crop": sketch.crop_transform,
         "marks": [m for m in (sketch.marks or []) if m.get("source") != "prompted"],
         "media": media_of(sketch),
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+# ---------- the photo ----------
+
+def resize_if_needed(pil_image: Image.Image, max_dim=MAX_IMAGE_DIMENSION) -> Image.Image:
+    w, h = pil_image.size
+    if max(w, h) <= max_dim:
+        return pil_image
+    scale = max_dim / max(w, h)
+    return pil_image.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
+
+
+def frame_aspect(sketch, framed_image: Image.Image | None = None) -> float:
+    """The framed photo's width / height: from framed_image, or from the
+    saved reference photo's header (no full decode). 1.0 when unknown."""
+    try:
+        if framed_image is not None:
+            w, h = framed_image.size
+        else:
+            from app.core import storage
+            with storage.open_image(sketch.reference_image_url) as im:
+                w, h = im.size
+        return w / h if h else 1.0
+    except Exception:
+        return 1.0
 
 
 # ---------- response schema ----------
@@ -213,9 +232,17 @@ def response_schema() -> dict:
     element = {"type": "string", "enum": df.element_keys(from_marks=True)}
     tip = {"type": "object", "properties": {"name": {"type": "string"}, "tip": {"type": "string"}},
            "required": ["name", "tip"]}
+    region = {"type": "object",
+              "properties": {"label": {"type": "string"}, "reason": {"type": "string"},
+                             "contour_points": {"type": "array", "items": {"type": "integer"}}},
+              "required": ["label", "reason", "contour_points"]}
     return {
         "type": "object",
         "properties": {
+            "scene_summary": {"type": "string"},
+            "scene_type": {"type": "string", "enum": SCENE_TYPES},
+            "suggested_title": {"type": "string"},
+            "focal_regions": {"type": "array", "items": region},
             "marks": {
                 "type": "array",
                 "items": {
@@ -225,10 +252,9 @@ def response_schema() -> dict:
                         "traces": {"type": "string"},
                         "element": element,
                         "role": {"type": "string", "enum": ROLES},
-                        "fit": {"type": "string", "enum": FITS},
                         "depth": {"type": "string", "enum": DEPTHS},
                     },
-                    "required": ["mark_id", "traces", "element", "role", "fit", "depth"],
+                    "required": ["mark_id", "traces", "element", "role", "depth"],
                 },
             },
             "plan_read": {
@@ -267,9 +293,8 @@ def response_schema() -> dict:
                 },
                 "required": ["principles", "relationships"],
             },
-            "stroke_order_note": {"type": "string"},
         },
-        "required": ["marks", "plan_read", "stroke_order_note"],
+        "required": ["scene_summary", "scene_type", "suggested_title", "focal_regions", "marks", "plan_read"],
     }
 
 
@@ -299,9 +324,9 @@ def clean(raw: dict, plan: MarksPlan, media: list[str]) -> dict:
     readings = []
     for m in raw.get("marks") or []:
         if isinstance(m, dict) and m.get("mark_id") in visible and m.get("element") in elements \
-                and m.get("role") in ROLES and m.get("fit") in FITS \
+                and m.get("role") in ROLES \
                 and m["mark_id"] not in {r["mark_id"] for r in readings}:
-            readings.append({k: m[k] for k in ("mark_id", "traces", "element", "role", "fit")})
+            readings.append({k: m[k] for k in ("mark_id", "traces", "element", "role")})
             readings[-1]["traces"] = _safe(readings[-1]["traces"]) or "a stroke"
             readings[-1]["depth"] = m.get("depth") if m.get("depth") in DEPTHS else None
 
@@ -314,7 +339,6 @@ def clean(raw: dict, plan: MarksPlan, media: list[str]) -> dict:
         "areas": area_list,
         "area_joins": joins,
         "media": media,
-        "stroke_order_note": _safe(raw.get("stroke_order_note")) or None,
     }
 
 
@@ -343,7 +367,7 @@ def focal_list(sketch, cached_scene: dict | None) -> list[dict]:
     adopted = _adopted_regions(sketch)
     return [
         {**sg, "adopted": sg["region_ref"] in adopted}
-        for sg in scene_service.build_focal_suggestions(
+        for sg in build_focal_suggestions(
             scene.get("focal_regions") or [], sketch.focal_points, own, scene.get("frame_aspect", 1.0))
     ][:MAX_FOCAL_SUGGESTIONS]
 
@@ -361,40 +385,112 @@ def assemble(cleaned: dict, sketch, cached_scene: dict | None, selected_ids: set
         "plan_read": cleaned.get("plan_read") or {"principles": [], "relationships": []},
         "areas": cleaned.get("areas") or [],
         "media": cleaned.get("media") or [],
-        "stroke_order_note": cleaned.get("stroke_order_note"),
         "focal_suggestions": focal_list(sketch, scene),
         "prepared_prompts": [],
     }
 
 
+# ---------- the scene ----------
+
+def clean_regions(raw_regions) -> list[dict]:
+    """At most MAX_FOCAL_REGIONS, malformed outlines dropped (FocalRegion
+    needs 3 points)."""
+    cleaned = []
+    for r in (raw_regions or [])[:MAX_FOCAL_REGIONS]:
+        pts = r.get("contour_points") if isinstance(r, dict) else None
+        label = (r.get("label") or "").strip() if isinstance(r, dict) else ""
+        if not label or not isinstance(pts, list) or len(pts) < 6:
+            continue
+        pts = [max(0, min(1000, int(p))) for p in pts if isinstance(p, (int, float))][:28]  # 14 points max
+        if len(pts) % 2:
+            pts = pts[:-1]
+        if len(pts) < 6:
+            continue
+        cleaned.append({
+            "id": f"a{len(cleaned) + 1}",
+            "label": label,
+            "reason": (r.get("reason") or "").strip() or None,
+            "contour_points": pts,
+            "points": [[pts[k], pts[k + 1]] for k in range(0, len(pts), 2)],
+        })
+    return cleaned
+
+
+def build_focal_suggestions(
+    regions: list[dict],
+    focal_points: list[dict] | None,
+    marks: list[dict] | None = None,
+    aspect: float | None = 1.0,
+) -> list[dict]:
+    """
+    The focal_regions the sketcher has not noticed, strongest first, capped
+    at MAX_FOCAL_SUGGESTIONS. An area counts as noticed when a focal point
+    sits on it or a mark runs through it, decided by geometry
+    (focal_pairing.py).
+    """
+    models = [FocalRegion(**r) for r in regions]
+    points = [
+        SketcherFocalPointInput(x=round(p["x"]), y=round(p["y"]), source="own")
+        for p in (focal_points or [])
+        if p.get("x") is not None and p.get("y") is not None
+    ]
+    suggestions = []
+    for i in unmarked_region_indices(points, models, marks, aspect):
+        anchor = region_anchor(models[i])
+        if anchor is None:
+            continue
+        suggestions.append({
+            "region_ref": i,
+            "label": models[i].label,
+            "reason": models[i].reason,
+            "x": anchor[0],
+            "y": anchor[1],
+        })
+        if len(suggestions) >= MAX_FOCAL_SUGGESTIONS:
+            break
+    return suggestions
+
+
 # ---------- the call ----------
 
-def analyze(pil_image: Image.Image, sketch, cached_scene: dict | None,
-            plan: MarksPlan | None = None) -> tuple[dict, str | None]:
+def analyze(pil_image: Image.Image, sketch, plan: MarksPlan) -> tuple[dict, str]:
     """
-    Returns (cleaned result, raw Gemini text). With no visible marks there
-    is nothing to read, so no call is made. Raises GeminiQuotaExceededError
-    unchanged for the router to turn into a 429.
+    One call on the (already resized) photo and, with strokes, the plan
+    image. Returns (the cache entry, raw Gemini text). The cache entry keeps
+    the layout the two calls had, so every reader stays as it was: the scene
+    at the top, the plan read under "marks_analysis". Raises
+    GeminiQuotaExceededError unchanged for the router to turn into a 429.
     """
-    plan = plan or build_plan(sketch)
     media = media_of(sketch)
-    if not plan.marks:
-        return clean({}, plan, media), None
     raw, raw_text = call_gemini_json_with_raw(
-        build_prompt(plan, cached_scene, sketch, media), response_schema(),
-        [pil_image, plan.image], mock_name="marks_analysis", thinking=MARKS_THINKING,
+        build_prompt(plan, media), response_schema(),
+        [pil_image, plan.image if plan.marks else None], mock_name="plan_read", thinking=PLAN_THINKING,
     )
-    cleaned = clean(raw, plan, media)
+    raw = raw if isinstance(raw, dict) else {}
+    cleaned = clean(raw if plan.marks else {}, plan, media)
+    w, h = pil_image.size
+    result = {
+        "scene_summary": _text(raw.get("scene_summary")),
+        "scene_type": raw.get("scene_type") if raw.get("scene_type") in SCENE_TYPES else "mixed",
+        "suggested_title": _text(raw.get("suggested_title")) or None,
+        "focal_regions": clean_regions(raw.get("focal_regions")),
+        # Stored with the result, so later geometry checks measure in the
+        # same square units.
+        "frame_aspect": round(w / h, 4) if h else 1.0,
+        "marks_analysis": {"cleaned": cleaned},
+    }
     if DEBUG:
-        print("\n--- Marks Analysis: plan read ---")
+        print("\n--- Plan read ---")
+        print(f"  {result['scene_type']}  |  title: {result['suggested_title']!r}")
+        print(f"  summary: {result['scene_summary']}")
+        for r in result["focal_regions"]:
+            print(f"  focal_region {r['id']}: {r['label']!r}  reason={r['reason']!r}")
         for m in cleaned["marks"]:
-            print(f"  {m['mark_id']}: {m['traces']} ({m['element']}, {m['role']}, fit {m['fit']}, {m['depth']})")
+            print(f"  {m['mark_id']}: {m['traces']} ({m['element']}, {m['role']}, {m['depth']})")
         print(f"  areas: {cleaned['areas']}")
-        for j in cleaned["area_joins"]:
-            print(f"    {j}")
         for pr in cleaned["plan_read"]["principles"]:
             print(f"  {pr['group']:8} {pr['principle']:10} {pr['mark_ids']} {[t['name'] + ': ' + t['tip'] for t in pr['tips']]}")
         for r in cleaned["plan_read"]["relationships"]:
             print(f"    {r['principle']} > {r['type']} {r['mark_ids']} {[t['tip'] for t in r['tips']]}")
         print("--- end plan read ---\n")
-    return cleaned, raw_text
+    return result, raw_text

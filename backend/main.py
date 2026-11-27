@@ -22,7 +22,6 @@ from app.core.debug import DebugTrafficMiddleware
 from app.core import media
 # One folder per feature under app/features/ (router, service, schemas,
 # prompts); shared code in app/core/.
-from app.features.scene_analysis import router as scene_analysis
 from app.features.share import router as share
 from app.features.notes import router as notes
 from app.features.marks_analysis import router as marks_analysis
@@ -139,7 +138,6 @@ app.include_router(media.router)
 app.include_router(share.router)
 app.include_router(notes.router)
 
-app.include_router(scene_analysis.router)
 app.include_router(marks_analysis.router)
 app.include_router(persona.router)
 app.include_router(critique.router)

@@ -1,11 +1,68 @@
 {
+  "scene_summary": "A narrow European street lined with tall shuttered townhouses in warm ochre and cream tones, leading toward a small stone bridge in the distance.",
+  "scene_type": "architectural",
+  "suggested_title": "Shuttered Street Toward the Stone Bridge",
+  "focal_regions": [
+    {
+      "label": "corner building facade",
+      "sketcher_marked": true,
+      "reason": "Its warm ochre wall is the brightest shape in the frame.",
+      "contour_points": [
+        120,
+        300,
+        180,
+        260,
+        340,
+        270,
+        360,
+        420,
+        300,
+        460,
+        140,
+        440
+      ]
+    },
+    {
+      "label": "stone bridge arch",
+      "sketcher_marked": false,
+      "reason": "The dark arch opening stands out against the pale stone.",
+      "contour_points": [
+        560,
+        520,
+        640,
+        500,
+        700,
+        540,
+        690,
+        600,
+        600,
+        610,
+        550,
+        570
+      ]
+    },
+    {
+      "label": "row of shuttered windows",
+      "sketcher_marked": false,
+      "reason": "The repeated shutters make a strong rhythm across the facade.",
+      "contour_points": [
+        220,
+        180,
+        410,
+        170,
+        415,
+        260,
+        225,
+        270
+      ]
+    }
+  ],
   "marks": [
     {
       "mark_id": "m1",
       "traces": "the toll gate",
       "element": "line",
       "role": "contour",
-      "fit": "close",
       "depth": "middle"
     },
     {
@@ -13,7 +70,6 @@
       "traces": "the toll gate",
       "element": "line",
       "role": "contour",
-      "fit": "close",
       "depth": "middle"
     },
     {
@@ -21,7 +77,6 @@
       "traces": "the toll gate",
       "element": "line",
       "role": "contour",
-      "fit": "close",
       "depth": "middle"
     },
     {
@@ -29,7 +84,6 @@
       "traces": "the toll gate",
       "element": "line",
       "role": "contour",
-      "fit": "close",
       "depth": "middle"
     },
     {
@@ -37,7 +91,6 @@
       "traces": "the toll gate",
       "element": "line",
       "role": "contour",
-      "fit": "close",
       "depth": "middle"
     },
     {
@@ -45,7 +98,6 @@
       "traces": "the road curb",
       "element": "line",
       "role": "contour",
-      "fit": "close",
       "depth": "foreground"
     },
     {
@@ -53,7 +105,6 @@
       "traces": "the canopy roof",
       "element": "line",
       "role": "contour",
-      "fit": "close",
       "depth": "foreground"
     },
     {
@@ -61,7 +112,6 @@
       "traces": "the white truck",
       "element": "line",
       "role": "contour",
-      "fit": "close",
       "depth": "middle"
     },
     {
@@ -69,7 +119,6 @@
       "traces": "the toll gate",
       "element": "line",
       "role": "contour",
-      "fit": "close",
       "depth": "middle"
     },
     {
@@ -77,7 +126,6 @@
       "traces": "the orange paving",
       "element": "line",
       "role": "contour",
-      "fit": "close",
       "depth": "foreground"
     }
   ],
@@ -372,6 +420,5 @@
         ]
       }
     ]
-  },
-  "stroke_order_note": "The gate came first, then the curb, the canopy and the truck."
+  }
 }

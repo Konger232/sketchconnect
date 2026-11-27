@@ -3,7 +3,9 @@ Plan read timing (dev only, not part of the app). Design doc, item 56:
 "compare 3 sketches before and after for time and tip quality".
 
 Runs the app's own AI calls on saved sketches, as the background read does,
-and records seconds, tokens and what came back. Reads the database only:
+and records seconds, tokens and what came back. It runs the code checked
+out: on main before the merge, the two calls; after it, the one call.
+For "before", run it from the commit before the merge (git checkout main). Reads the database only:
 no cache, title or plan_status is written.
 
 From backend/ (uses your .env, same as the app):
@@ -27,7 +29,6 @@ from app.core import gemini_service, storage
 from app.core.database import SessionLocal
 from app.core.models import Sketch
 from app.features.marks_analysis import service
-from app.features.scene_analysis import service as scene_service
 
 pillow_heif.register_heif_opener()
 OUT = Path(__file__).resolve().parents[1] / "debug_out" / "latency_review"
@@ -57,13 +58,13 @@ def timed(calls: list, name: str, fn, *args):
 
 
 def read(sketch) -> dict:
-    """Today: the scene analysis, then the plan read, one after the other
-    (marks_analysis/router.py, _read_plan_in_background)."""
-    photo = scene_service.resize_if_needed(storage.open_image(sketch.reference_image_url).convert("RGB"))
+    """One call for the scene and the plan (design doc, item 56), as
+    marks_analysis/router.py read_now makes it."""
+    photo = service.resize_if_needed(storage.open_image(sketch.reference_image_url).convert("RGB"))
+    plan = service.build_plan(sketch, service.resize_if_needed(photo, COACHING_MAX_DIMENSION))
     calls = []
-    scene, _ = timed(calls, "scene_analysis", scene_service.analyze, photo, sketch.crop_transform)
-    plan = service.build_plan(sketch, scene_service.resize_if_needed(photo, COACHING_MAX_DIMENSION))
-    cleaned, _ = timed(calls, "marks_analysis", service.analyze, photo, sketch, scene, plan)
+    scene, _ = timed(calls, "plan_read", service.analyze, photo, sketch, plan)
+    cleaned = scene["marks_analysis"]["cleaned"]
     return {"calls": calls, "scene": scene, "plan_read": cleaned.get("plan_read"), "marks": cleaned.get("marks")}
 
 

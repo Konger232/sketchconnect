@@ -714,7 +714,6 @@ def cached_analysis(sk: dict, marks: list[dict]) -> dict:
         "plan_read": {"principles": principles, "relationships": []},
         "areas": [],
         "media": sk["media"],
-        "stroke_order_note": "The big shapes came first, then the focal spot.",
     }
     return {
         "scene_summary": f"[SEED] {sk['title']}.",

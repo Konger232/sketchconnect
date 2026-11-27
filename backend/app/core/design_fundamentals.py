@@ -121,14 +121,18 @@ def render_text() -> str:
     for k, e in data["elements"].items():
         note = "" if e["from_marks"] else " Not read from marks: photo and final sketch only."
         lines.append(f"- {k}: {e['definition']}{note}")
-    lines.append("Principles (what marks do together):")
+    # Each principle with the matrix cells under it (November 27, 2026):
+    # the same words as the definitions and the matrix, without repeating
+    # "element > principle" on every line.
+    lines.append("Principles (what marks do together), each with what to look for by element "
+                 "(how strongly that element makes it). An element not listed is skipped. "
+                 "Use weak ones only when you see them clearly:")
     for k, p in data["principles"].items():
         lines.append(f"- {k}: {p['definition']}")
-    lines.append("Matrix (element > principle: what to look for in the marks). "
-                 "A pair not listed is skipped. Use weak pairs only when you see them clearly:")
-    for element, cells in data["matrix"].items():
-        for principle, c in cells.items():
-            lines.append(f"- {element} > {principle} ({c['strength']}): {c['looks_for']}")
+        for element, cells in data["matrix"].items():
+            c = cells.get(k)
+            if c:
+                lines.append(f"  - {element} ({c['strength']}): {c['looks_for']}")
     return "\n".join(lines)
 
 

@@ -7,7 +7,7 @@ import { squareScale } from '../../lib/markGeometry'
  * (big shapes, a horizon, lines to follow) after marking focal points.
  *
  * Marks are stored as data, never baked into reference_image_url, so the
- * scene-analysis call still sees a clean photo. Each mark is
+ * plan read call still sees a clean photo. Each mark is
  *   { id: 'm7', color: '#rrggbb', width: <frame units>, size_mm: 1,
  *     points: [[x, y], ...], started_ms, duration_ms,
  *     erased: false, erased_ms, selected: false }

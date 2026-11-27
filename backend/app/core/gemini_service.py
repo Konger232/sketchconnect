@@ -36,7 +36,7 @@ def call_gemini_json_with_raw(
     prompt: str,
     response_schema: dict,
     image: Image.Image | list[Image.Image | None] | None = None,
-    mock_name: str = "scene_analysis",
+    mock_name: str = "plan_read",
     thinking: str | None = None,
 ) -> tuple[dict, str]:
     """Return the raw Gemini response to the GUI.
@@ -163,7 +163,7 @@ def call_gemini_json(
     prompt: str,
     response_schema: dict,
     image: Image.Image | list[Image.Image | None] | None = None,
-    mock_name: str = "scene_analysis",
+    mock_name: str = "plan_read",
 ) -> dict:
     """Existing public shape — parsed dict only. Unchanged for every
     caller that doesn't need the raw text (Persona, Critique)."""

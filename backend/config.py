@@ -48,13 +48,12 @@ MAX_CLEAN_LINES = 8                  # cap on how many lines get returned to the
 
 # --- Gemini (/gemini-proxy) ---
 GEMINI_MODEL = "gemini-3.6-flash"
-# How long Gemini thinks before the plan reading answers ("minimal", "low",
-# "medium", "high"). Its default is "high", which made the plan reading take
-# about 24 seconds. None goes back to the default.
-MARKS_THINKING = "low"
-# The same for the scene analysis (photo only: scene type, title, focal
-# areas). It runs while the sketcher draws; "high" took about 15 seconds.
-SCENE_THINKING = "low"
+# How long Gemini thinks before the plan read answers ("minimal", "low",
+# "medium", "high"). Its default is "high": the scene analysis took about
+# 15 seconds and the plan reading about 24 when they were two calls
+# (November 25, 2026). One call since November 27 (design doc, item 56).
+# None goes back to the default.
+PLAN_THINKING = "low"
 
 # --- CORS ---
 # The public site's address goes in FRONTEND_ORIGINS (comma separated,

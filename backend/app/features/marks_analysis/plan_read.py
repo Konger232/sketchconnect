@@ -20,7 +20,7 @@ MAX_RELATIONSHIPS_PER_PRINCIPLE = 2
 MAX_TIPS = 2
 # Word limits (item 25, "Tips"). Over them, a tip is dropped.
 TIP_NAME_WORDS = 3
-TIP_WORDS = 10
+TIP_WORDS = 14  # 10 until the warmer tips (November 27, 2026): one sentence that names part of the scene
 WHY_WORDS = 12
 # Two tips repeat each other when half or more of their words are shared.
 REPEAT_OVERLAP = 0.5
