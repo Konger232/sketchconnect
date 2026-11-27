@@ -89,21 +89,48 @@ logger = logging.getLogger(__name__)
 # after the response, like the critique (critique_agent/router.py). Both
 # routes below are called as they are, so their caches and checks hold.
 
-async def _read_plan_in_background(sketch_id: str, sketcher_id: str, media: str | None) -> None:
+# One read per sketch at a time (QA CAP-07, November 27, 2026). Opening
+# Tips and then tapping Done asked twice, and both reads paid for the AI.
+# A request while a read runs is noted in _again, and the read runs once
+# more when it ends: free when nothing changed (the cache), and current
+# when the sketcher changed the plan meanwhile. In memory: the server runs
+# one instance (Cloud Run --max-instances 1).
+_reading: set[str] = set()
+_again: set[str] = set()
+
+
+async def _read_plan_in_background(sketch_id: str, sketcher_id: str) -> None:
+    try:
+        while True:
+            _again.discard(sketch_id)
+            status = await _read_once(sketch_id, sketcher_id)
+            if sketch_id not in _again:
+                break
+        # plan_status stays pending until the last read ends.
+        db = SessionLocal()
+        try:
+            sketch = db.query(Sketch).filter(Sketch.id == sketch_id).first()
+            if sketch is not None:  # None: deleted meanwhile
+                sketch.plan_status = status
+                db.commit()
+        finally:
+            db.close()
+    finally:
+        _reading.discard(sketch_id)
+        _again.discard(sketch_id)
+
+
+async def _read_once(sketch_id: str, sketcher_id: str) -> str:
+    """One read: "done" or "failed"."""
     db = SessionLocal()
     try:
-        status = "done"
-        try:
-            await scene_analysis(sketch_id=sketch_id, db=db, sketcher_id=sketcher_id)
-            await marks_analysis(sketch_id=sketch_id, media=media, db=db, sketcher_id=sketcher_id)
-        except Exception:
-            logger.exception("Plan read failed for sketch %s", sketch_id)
-            db.rollback()
-            status = "failed"
-        sketch = db.query(Sketch).filter(Sketch.id == sketch_id).first()
-        if sketch is not None:  # None: deleted meanwhile
-            sketch.plan_status = status
-            db.commit()
+        await scene_analysis(sketch_id=sketch_id, db=db, sketcher_id=sketcher_id)
+        await marks_analysis(sketch_id=sketch_id, media=None, db=db, sketcher_id=sketcher_id)
+        return "done"
+    except Exception:  # a sketch deleted meanwhile lands here too
+        logger.exception("Plan read failed for sketch %s", sketch_id)
+        db.rollback()
+        return "failed"
     finally:
         db.close()
 
@@ -125,9 +152,16 @@ async def read_plan(
         raise HTTPException(404, "Sketch not found")
     if sketch.final_sketch_url:
         raise HTTPException(409, "The plan is locked once the final sketch is in.")
+    if media is not None:
+        _save_media(db, sketch, [m.strip() for m in media.split(",") if m.strip()])
     sketch.plan_status = "pending"
     db.commit()
-    background_tasks.add_task(_read_plan_in_background, sketch.id, sketcher_id, media)
+    sid = str(sketch.id)
+    if sid in _reading:
+        _again.add(sid)
+    else:
+        _reading.add(sid)
+        background_tasks.add_task(_read_plan_in_background, sid, sketcher_id)
     return {"plan_status": "pending"}
 
 
