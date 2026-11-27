@@ -430,11 +430,9 @@ export default function Capture() {
     }
   }
 
-  // Tips opens: read the plan if this plan has not been read yet.
-  useEffect(() => {
-    if (tool !== 'tips' || !sketchId || uploading || locked || readKeyRef.current === planKey) return
-    readPlan().catch(() => setError('Could not start your tips.'))
-  }, [tool, sketchId, uploading]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Only Done reads the plan (November 27, 2026). Opening Tips used to
+  // start a read too, and the sketcher could change the plan while it ran.
+  // Done saves everything first, so it always reads the plan as it is.
 
   // Tips: check back while the plan is being read.
   const planStatus = sketch?.plan_status
@@ -536,13 +534,16 @@ export default function Capture() {
   } else if (tool === 'tips') {
     panel = (
       <div className="sc-panel-body">
-        {planStatus === 'failed' ? (
-          <div className="flex flex-col items-start gap-3">
-            <p className="sc-body">The tips could not be made this time.</p>
-            <Button variant="secondaryOnDark" onClick={() => readPlan().catch(() => {})}>Try again</Button>
-          </div>
-        ) : planStatus !== 'pending' && sketch?.plan_read ? (
-          <AIGuidance
+        {planStatus === 'pending' ? (
+          <p className="sc-body animate-pulse">Reading your plan. Your tips will be ready in a few seconds.</p>
+        ) : planStatus === 'failed' ? (
+          <p className="sc-body">The tips could not be made this time. Tap Done to try again.</p>
+        ) : sketch?.plan_read ? (
+          <>
+            {!locked && readKeyRef.current !== planKey && (
+              <p className="sc-body mb-4 text-sc-text3">You changed your plan. Tap Done for new tips.</p>
+            )}
+            <AIGuidance
             sketchId={sketchId}
             savedChoices={sketch.session_choices || []}
             planRead={sketch.plan_read}
@@ -552,10 +553,17 @@ export default function Capture() {
             onSuggestionChange={setAiSuggestion}
             suggestionTap={suggestionTap}
             // An added area comes back as a stroke: the plan now has it.
-            onMarksChange={(saved) => { drawing.setMarks(saved); savedMarksRef.current = JSON.stringify(saved) }}
-          />
+            onMarksChange={(saved) => {
+              // An added area is part of the plan already read: no new tips needed.
+              const current = readKeyRef.current === planKey
+              drawing.setMarks(saved)
+              savedMarksRef.current = JSON.stringify(saved)
+              if (current) readKeyRef.current = JSON.stringify([savedMarksRef.current, crop.frame(), media])
+            }}
+            />
+          </>
         ) : (
-          <p className="sc-body animate-pulse">Tips for this scene are coming. Go ahead and sketch.</p>
+          <p className="sc-body">Tap Done when your plan is ready. Your tips will be on the sketch page in a few seconds.</p>
         )}
       </div>
     )
