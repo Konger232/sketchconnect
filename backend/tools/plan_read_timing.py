@@ -18,6 +18,7 @@ import argparse
 import html
 import json
 import time
+import uuid
 from pathlib import Path
 
 import pillow_heif
@@ -72,6 +73,11 @@ def run(ids: list[str], label: str, runs: int) -> None:
     out = {}
     try:
         for sid in ids:
+            try:
+                uuid.UUID(sid)
+            except ValueError:
+                print(f"{sid}: not a sketch id (check it against the sketch page's address), skipped")
+                continue
             sketch = db.query(Sketch).filter(Sketch.id == sid).first()
             if sketch is None:
                 print(f"{sid}: not found, skipped")
