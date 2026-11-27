@@ -2218,12 +2218,15 @@ async def save_studies(
     db: Session = Depends(get_db),
     sketcher_id: str = Depends(get_current_sketcher_id),
 ):
-    """Saves the value study's number of values and the gamut mask. The
-    mask is part of the plan, so it locks once the final sketch is in."""
+    """Saves the value study's number of values and the gamut mask. Both
+    are part of the plan, so they lock once the final sketch is in, as
+    Capture's Value and Color tools do (QA CAP-10, November 27, 2026)."""
     sketch = _owned_sketch(db, sketch_id, sketcher_id)
     if body.value_levels is not None:
         if body.value_levels not in range(2, 8):  # 2 to 7 (November 27, 2026)
             raise HTTPException(400, "Pick 2 to 7 values")
+        if sketch.final_sketch_url and body.value_levels != sketch.value_levels:
+            raise HTTPException(409, "The plan can't change once the final sketch is uploaded")
         sketch.value_levels = body.value_levels
     if body.gamut_mask is not None or body.clear_mask:
         if sketch.final_sketch_url:

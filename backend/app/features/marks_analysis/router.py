@@ -127,23 +127,50 @@ async def read_now(db: Session, sketch: Sketch) -> None:
             print(f"[plan_read] report failed: {exc}")
 
 
+# One read per sketch at a time (QA CAP-07, November 27, 2026). Opening
+# Tips and then tapping Done asked twice, and both reads paid for the AI.
+# A request while a read runs is noted in _again, and the read runs once
+# more when it ends: free when nothing changed (the cache), and current
+# when the sketcher changed the plan meanwhile. In memory: the server runs
+# one instance (Cloud Run --max-instances 1).
+_reading: set[str] = set()
+_again: set[str] = set()
+
+
 async def _read_plan_in_background(sketch_id: str) -> None:
-    db = SessionLocal()
     try:
-        status = "done"
+        while True:
+            _again.discard(sketch_id)
+            status = await _read_once(sketch_id)
+            if sketch_id not in _again:
+                break
+        # plan_status stays pending until the last read ends.
+        db = SessionLocal()
         try:
             sketch = db.query(Sketch).filter(Sketch.id == sketch_id).first()
-            if sketch is None:  # deleted meanwhile
-                return
-            await read_now(db, sketch)
-        except Exception:
-            logger.exception("Plan read failed for sketch %s", sketch_id)
-            db.rollback()
-            status = "failed"
+            if sketch is not None:  # None: deleted meanwhile
+                sketch.plan_status = status
+                db.commit()
+        finally:
+            db.close()
+    finally:
+        _reading.discard(sketch_id)
+        _again.discard(sketch_id)
+
+
+async def _read_once(sketch_id: str) -> str:
+    """One read: "done" or "failed"."""
+    db = SessionLocal()
+    try:
         sketch = db.query(Sketch).filter(Sketch.id == sketch_id).first()
-        if sketch is not None:  # None: deleted meanwhile
-            sketch.plan_status = status
-            db.commit()
+        if sketch is None:  # deleted meanwhile
+            return "failed"
+        await read_now(db, sketch)
+        return "done"
+    except Exception:
+        logger.exception("Plan read failed for sketch %s", sketch_id)
+        db.rollback()
+        return "failed"
     finally:
         db.close()
 
@@ -168,7 +195,12 @@ async def read_plan(
         _save_media(db, sketch, [m.strip() for m in media.split(",") if m.strip()])
     sketch.plan_status = "pending"
     db.commit()
-    background_tasks.add_task(_read_plan_in_background, sketch.id)
+    sid = str(sketch.id)
+    if sid in _reading:
+        _again.add(sid)
+    else:
+        _reading.add(sid)
+        background_tasks.add_task(_read_plan_in_background, sid)
     return {"plan_status": "pending"}
 
 

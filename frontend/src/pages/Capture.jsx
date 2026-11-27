@@ -164,22 +164,20 @@ export default function Capture() {
   }
 
   // The picker opens at once, inside the tap (a browser opens it only
-  // then); the old sketch is deleted in the background.
-  // A saved sketch keeps its details, so its photo is swapped once the new
-  // one is picked (startOver, in handleFile).
+  // then). Nothing changes until a new photo is picked and saved: closing
+  // the picker keeps the sketch as it was (QA CAP-09, November 27, 2026).
+  // A saved sketch keeps its details, so its photo is swapped in place.
+  // A new one is replaced by a new sketch, and the old one is deleted only
+  // once the new one exists.
   function replacePhoto() {
     setConfirmingReplace(false)
     inputRef.current?.click()
-    if (editing) return
-    const old = sketchId
-    setSketch(null)
-    startOver()
-    api.delete(`/api/sketches/${old}`).catch(() => { /* best effort */ })
   }
 
   // A new photo: no crop, no strokes, nothing read.
   function startOver() {
     savedMarksRef.current = '[]'
+    savedMediaRef.current = null // a new sketch saves the picks again
     readKeyRef.current = null
     setFramed(null)
     crop.reset()
@@ -202,7 +200,9 @@ export default function Capture() {
       if (pick !== pickRef.current) return
       const url = await previewUrl(f)
       if (pick !== pickRef.current) return URL.revokeObjectURL(url)
-      if (editing) startOver()
+      // Replacing: the old crop and strokes go with the old photo.
+      const replacing = sketchId
+      if (replacing) startOver()
       setPreview((old) => { if (old) URL.revokeObjectURL(old); return url })
       setUploading(true)
       const form = new FormData()
@@ -222,6 +222,7 @@ export default function Capture() {
         }
       }
       const { data } = await api.post('/api/sketches', form)
+      if (replacing) api.delete(`/api/sketches/${replacing}`).catch(() => { /* best effort */ })
       if (pick !== pickRef.current) return
       setSketch({ ...data, is_owner: true })
     } catch (err) {
@@ -449,9 +450,26 @@ export default function Capture() {
     notifySketchesChanged()
     navigate(backgroundLocation || '/')
   }
+  // A save that fails keeps Capture open, with the error, so nothing is
+  // lost without the sketcher knowing (QA CAP-05, November 27, 2026).
+  const [closing, setClosing] = useState(false)
   async function requestClose() {
     if (!sketchId) return leave()
-    try { await flushAll() } catch { /* saved what it could */ }
+    if (closing) return
+    setClosing(true)
+    setError(null)
+    try {
+      if (!(await flushAll())) {
+        setTool('details')
+        setError('Could not save your changes. Check About the sketch and try again.')
+        return
+      }
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Could not save your changes. Try again, or check your connection.')
+      return
+    } finally {
+      setClosing(false)
+    }
     notifySketchesChanged()
     navigate(`/sketches/${sketchId}`, { replace: true })
   }
@@ -648,9 +666,10 @@ export default function Capture() {
       <div className="sc-panel sc-panel-pinned">
         <ToolRow tools={tools} active={opening ? null : tool} onPick={(key) => (key === 'upload' ? (setTool('upload'), pickPhoto()) : setTool(key))} />
         {panel}
-        {error && <p className="px-[var(--space-panel-x)] pb-2 text-base text-accent">{error}</p>}
         <div className="sc-footer sc-footer-pinned md:mt-auto">
-          {/* Everything saves as you go. Delete is the trash can, top right. */}
+          {/* Everything saves as you go. Delete is the trash can, top right.
+              An error sits here, beside Done, where it is always in view. */}
+          {error && <p role="alert" className="mr-auto text-sm leading-snug text-accent">{error}</p>}
           <Button variant="action" onClick={handleDone} disabled={!sketchId || uploading || reading}>
             {reading ? 'Saving…' : 'Done'}
           </Button>
