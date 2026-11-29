@@ -100,9 +100,7 @@ export default function SketchDetail() {
       planImageRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
   }
-  const litClass = (key) => (lit?.key === key
-    ? 'font-semibold text-ink underline decoration-[var(--accent-guide)] decoration-2 underline-offset-4'
-    : 'hover:text-ink')
+  const isLit = (key) => lit?.key === key
   const [error, setError] = useState(null)
   const [nearby, setNearby] = useState([])
   // The Instagram images (ShareButtons), made once per sketch and its uploads.
@@ -484,10 +482,10 @@ export default function SketchDetail() {
               )}
               <dl className="m-0">
                 {viewer === 'owner' && carried.map((p) => (
-                  <div key={p.principle} className="ed-row">
+                  <div key={p.principle} className={`ed-row ${isLit(`p:${p.principle}`) ? '-mx-2 bg-[var(--ed-lit-bg)] px-2' : ''}`}>
                     <dt>
                       <button type="button" onClick={() => light(`p:${p.principle}`, p.mark_ids)}
-                        aria-pressed={lit?.key === `p:${p.principle}`} className={litClass(`p:${p.principle}`)}>
+                        aria-pressed={isLit(`p:${p.principle}`)} className="hover:text-ink">
                         {p.principle}
                       </button>
                     </dt>
@@ -497,9 +495,11 @@ export default function SketchDetail() {
                         const on = bookmarked.has(bookmarkKey(p.principle, t.name))
                         const key = `t:${p.principle}:${i}`
                         return (
-                          <button key={t.name} type="button" onClick={() => light(key, t.ids)} aria-pressed={lit?.key === key}
-                            className={`ed-note flex items-start gap-2 text-left ${on ? '-ml-2 bg-[var(--ed-field-bg)] py-1 pl-2 pr-2 text-ink/80' : ''}`}>
-                            <span className={`flex-1 ${litClass(key)}`}>{t.name}: {t.tip}</span>
+                          <button key={t.name} type="button" onClick={() => light(key, t.ids)} aria-pressed={isLit(key)}
+                            className={`ed-note flex items-start gap-2 text-left ${
+                              isLit(key) ? '-ml-2 bg-[var(--ed-lit-bg)] py-1 pl-2 pr-2 text-ink'
+                                : on ? '-ml-2 bg-[var(--ed-field-bg)] py-1 pl-2 pr-2 text-ink/80' : 'hover:text-ink'}`}>
+                            <span className="flex-1">{t.name}: {t.tip}</span>
                             {on && <Icon name="bookmark-filled" size={14} className="mt-0.5 shrink-0" aria-label="Bookmarked" />}
                           </button>
                         )

@@ -605,6 +605,7 @@
   --ed-row-rule: #e5e5e5;                /* between rows in a section */
   --ed-muted: rgba(17, 17, 17, 0.6);
   --ed-field-bg: #f1f1ef;                /* PaintEditor fields */
+  --ed-lit-bg: #e0efff;                  /* a tapped plan principle or tip (SketchDetail) */
   --swatch-bar-h: 56px;
   --pin-ink: #111111;                    /* map pins */
   --pin-active: rgb(255, 0, 0);          /* the picked pin */
