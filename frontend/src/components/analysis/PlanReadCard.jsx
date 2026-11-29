@@ -35,6 +35,17 @@ const MAX_BULLETS = 3
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1)
 export const bookmarkKey = (principle, name) => `${principle}:${name}`
 
+/** A principle's tips, as the card lists them: its own, then its
+ *  relationships' tips, at most MAX_BULLETS, each with the strokes it
+ *  lights (ids). Shared with the sketch page's plan list. */
+export function principleTips(planRead, p) {
+  return [
+    ...(p.tips || []).map((t) => ({ ...t, ids: p.mark_ids })),
+    ...(planRead?.relationships || []).filter((r) => r.principle === p.principle)
+      .flatMap((r) => (r.tips || []).map((t) => ({ ...t, ids: r.mark_ids }))),
+  ].slice(0, MAX_BULLETS)
+}
+
 function Thumbs({ vote, onVote }) {
   if (!onVote) return null
   const thumb = (v, name, text) => (
@@ -71,7 +82,6 @@ export default function PlanReadCard({
   const principles = planRead?.principles || []
   const carried = principles.filter((p) => p.group !== 'none')
   const ideas = principles.filter((p) => p.group === 'none' && p.tips?.length)
-  const relsOf = (name) => (planRead?.relationships || []).filter((r) => r.principle === name)
 
   function light(key, ids) {
     const next = lit === key || !ids?.length ? null : key
@@ -137,12 +147,7 @@ export default function PlanReadCard({
     label: sg.adopted ? `Take ${sg.label} off the plan` : `Add ${sg.label} to the plan`,
   })
 
-  function tipsOf(p) {
-    return [
-      ...(p.tips || []).map((t) => ({ ...t, ids: p.mark_ids })),
-      ...relsOf(p.principle).flatMap((r) => (r.tips || []).map((t) => ({ ...t, ids: r.mark_ids }))),
-    ].slice(0, MAX_BULLETS)
-  }
+  const tipsOf = (p) => principleTips(planRead, p)
 
   const block = (p) => (
     <section key={p.principle} className="flex flex-col gap-2 rounded-xl border border-gray-700 p-3">

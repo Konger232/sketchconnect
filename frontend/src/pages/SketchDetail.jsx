@@ -10,7 +10,7 @@ import SketchListMapView from '../components/common/SketchListMapView'
 import { useAuth } from '../components/common/AuthContext'
 import { MarksLayer } from '../components/analysis/Marks'
 import RuleOfThirdsGrid from '../components/analysis/RuleOfThirdsGrid'
-import PlanReadCard from '../components/analysis/PlanReadCard'
+import { bookmarkKey, principleTips } from '../components/analysis/PlanReadCard'
 import Comments from '../components/common/Comments'
 import FeedbackBlock from '../components/common/FeedbackBlock'
 import PaletteBars from '../components/common/PaletteBars'
@@ -86,19 +86,23 @@ export default function SketchDetail() {
   const sketchesVersion = useSketchesVersion()
 
   const [s, setS] = useState(null)
-  // The plan card is Capture's (PlanReadCard), read only: a tapped
-  // principle or tip lights its strokes on the plan photo (November 29,
-  // 2026). On a phone the photo sits above the card, so it scrolls into
+  // The plan: a tapped principle or tip lights its strokes on the plan
+  // photo, as Capture's Tips does; tapping it again clears it (November 29,
+  // 2026). On a phone the photo sits above the list, so it scrolls into
   // view when it is off screen.
-  const [highlight, setHighlight] = useState([])
+  const [lit, setLit] = useState(null) // { key, ids }
   const planImageRef = useRef(null)
-  function showStrokes(ids) {
-    setHighlight(ids)
+  function light(key, ids) {
+    const next = lit?.key === key || !ids?.length ? null : { key, ids }
+    setLit(next)
     const box = planImageRef.current?.getBoundingClientRect()
-    if (ids.length && box && (box.bottom < 80 || box.top > window.innerHeight - 80)) {
+    if (next && box && (box.bottom < 80 || box.top > window.innerHeight - 80)) {
       planImageRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
   }
+  const litClass = (key) => (lit?.key === key
+    ? 'font-semibold text-ink underline decoration-[var(--accent-guide)] decoration-2 underline-offset-4'
+    : 'hover:text-ink')
   const [error, setError] = useState(null)
   const [nearby, setNearby] = useState([])
   // The Instagram images (ShareButtons), made once per sketch and its uploads.
@@ -472,14 +476,37 @@ export default function SketchDetail() {
         <section className="ed-section">
           <h2 className="ed-kicker m-0">The composition plan</h2>
           <div className="grid gap-8 md:grid-cols-2 md:gap-14">
-            <PlanImage ref={planImageRef} src={reference} marks={s.marks || []} highlight={highlight} />
-            <div className="flex flex-col gap-4">
-              {viewer === 'owner' && s.plan_read && (
-                <div className="rounded-xl bg-sc-panel p-4 text-white">
-                  <PlanReadCard planRead={s.plan_read} onHighlight={showStrokes} bookmarks={bookmarked} />
-                </div>
+            <PlanImage ref={planImageRef} src={reference} marks={s.marks || []} highlight={lit?.ids || []} />
+            <div className="flex flex-col">
+              <h3 className="m-0 font-sans text-lg font-normal">Design principles</h3>
+              {viewer === 'owner' && carried.length > 0 && (
+                <p className="ed-note m-0 pb-2">What the AI read in your strokes. Tap a principle or a tip to see its strokes. Your bookmarked tips are marked.</p>
               )}
               <dl className="m-0">
+                {viewer === 'owner' && carried.map((p) => (
+                  <div key={p.principle} className="ed-row">
+                    <dt>
+                      <button type="button" onClick={() => light(`p:${p.principle}`, p.mark_ids)}
+                        aria-pressed={lit?.key === `p:${p.principle}`} className={litClass(`p:${p.principle}`)}>
+                        {p.principle}
+                      </button>
+                    </dt>
+                    <dd className="flex flex-col gap-1">
+                      {p.why && <span>{p.why}</span>}
+                      {principleTips(s.plan_read, p).map((t, i) => {
+                        const on = bookmarked.has(bookmarkKey(p.principle, t.name))
+                        const key = `t:${p.principle}:${i}`
+                        return (
+                          <button key={t.name} type="button" onClick={() => light(key, t.ids)} aria-pressed={lit?.key === key}
+                            className={`ed-note flex items-start gap-2 text-left ${on ? '-ml-2 bg-[var(--ed-field-bg)] py-1 pl-2 pr-2 text-ink/80' : ''}`}>
+                            <span className={`flex-1 ${litClass(key)}`}>{t.name}: {t.tip}</span>
+                            {on && <Icon name="bookmark-filled" size={14} className="mt-0.5 shrink-0" aria-label="Bookmarked" />}
+                          </button>
+                        )
+                      })}
+                    </dd>
+                  </div>
+                ))}
                 {viewer !== 'owner' && s.plan_short?.length > 0 && (
                   <div className="ed-row"><dt>Focus</dt><dd>{s.plan_short.join(', ')}</dd></div>
                 )}
