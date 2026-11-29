@@ -18,7 +18,7 @@ import AIGuidance from '../components/analysis/AIGuidance'
 import ShapeOutlineOverlay from '../components/analysis/ShapeOutlineOverlay'
 import SketchDetailsForm from '../components/analysis/SketchDetailsForm'
 import { useSketchDetails } from '../components/analysis/useSketchDetails'
-import { api } from '../lib/api'
+import { api, isOffline, OFFLINE_MESSAGE, saveErrorMessage } from '../lib/api'
 import { notifySketchesChanged } from '../lib/sketchEvents'
 import { shrinkPhoto } from '../lib/shrinkPhoto'
 import { previewUrl } from '../lib/previewUrl'
@@ -236,7 +236,7 @@ export default function Capture() {
       setSketch({ ...data, is_owner: true })
     } catch (err) {
       if (replacing && url) URL.revokeObjectURL(url)
-      if (pick === pickRef.current) setError(err.response?.data?.detail || 'Could not save this photo.')
+      if (pick === pickRef.current) setError(isOffline(err) ? "You're offline. Pick the photo again when you're back online." : err.response?.data?.detail || 'Could not save this photo.')
     } finally {
       if (pick === pickRef.current) setUploading(false)
     }
@@ -417,14 +417,15 @@ export default function Capture() {
     try {
       // After the final, only the details can change: nothing to read.
       if (locked ? !(await details.flush()) : !(await readPlan())) {
-        if (locked) setTool('details')
+        setTool('details')
+        setError(navigator.onLine ? 'Could not save your changes. Check About the sketch and try again.' : OFFLINE_MESSAGE)
         return
       }
       if (locked) await saveMedia()
       notifySketchesChanged()
       navigate(`/sketches/${sketchId}`, { replace: true })
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not save this sketch.')
+      setError(saveErrorMessage(err, 'Could not save this sketch.'))
     } finally {
       setReading(false)
     }
@@ -473,11 +474,11 @@ export default function Capture() {
     try {
       if (!(await flushAll())) {
         setTool('details')
-        setError('Could not save your changes. Check About the sketch and try again.')
+        setError(navigator.onLine ? 'Could not save your changes. Check About the sketch and try again.' : OFFLINE_MESSAGE)
         return
       }
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not save your changes. Try again, or check your connection.')
+      setError(saveErrorMessage(err, 'Could not save your changes. Try again.'))
       return
     } finally {
       setClosing(false)
