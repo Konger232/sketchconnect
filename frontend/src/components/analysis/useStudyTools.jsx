@@ -21,7 +21,8 @@ import RecipeStrip from './RecipeStrip'
  */
 
 export function useValueTool({ sketchId, sketch, active, enabled, photoKey }) {
-  const [levels, setLevels] = useState(5)
+  // A new study starts at 3 values: light, middle and dark (November 29, 2026; was 5).
+  const [levels, setLevels] = useState(3)
   const [studies, setStudies] = useState({}) // { levels: study }
   const [error, setError] = useState(null)
 
