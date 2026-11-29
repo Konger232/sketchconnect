@@ -177,9 +177,8 @@ export default function PlanReadCard({
       </p>
       {/* How to use the tips, in one line. With no strokes, nothing to highlight. */}
       <p className="-mt-1 text-sm text-sc-text3">
-        {carried.length
-          ? 'Tap a tip to highlight the strokes. Bookmark any you want to try.'
-          : 'Bookmark any you want to try.'}
+        {[carried.length && 'Tap a tip to highlight the strokes.', onBookmark && 'Bookmark any you want to try.']
+          .filter(Boolean).join(' ')}
       </p>
       {carried.length ? top.map(block) : <div className="sc-options">{ideas.slice(0, 2).map(ideaRow)}</div>}
       {hasMore && (

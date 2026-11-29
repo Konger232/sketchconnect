@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import BasePage, { PageMessage } from '../components/common/BasePage'
 import Button from '../components/common/Button'
@@ -10,6 +10,7 @@ import SketchListMapView from '../components/common/SketchListMapView'
 import { useAuth } from '../components/common/AuthContext'
 import { MarksLayer } from '../components/analysis/Marks'
 import RuleOfThirdsGrid from '../components/analysis/RuleOfThirdsGrid'
+import PlanReadCard from '../components/analysis/PlanReadCard'
 import Comments from '../components/common/Comments'
 import FeedbackBlock from '../components/common/FeedbackBlock'
 import PaletteBars from '../components/common/PaletteBars'
@@ -38,18 +39,19 @@ const NEARBY_M = 300
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '')
 
 // The cropped reference photo with the sketcher's strokes on it (the same
-// 0-1000 overlay as the Plan photo in Edit Sketch).
-function PlanImage({ src, marks }) {
+// 0-1000 overlay as Capture). highlight: the strokes of the principle or
+// tip tapped in the list, as Capture's Tips does (November 29, 2026).
+const PlanImage = forwardRef(function PlanImage({ src, marks, highlight = [] }, ref) {
   return (
-    <div className="ed-bleed relative">
+    <div ref={ref} className="ed-bleed relative md:sticky md:top-6 md:self-start">
       <img src={src} alt="The plan: strokes on the reference photo" className="block w-full" />
       <RuleOfThirdsGrid />
       <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-        <MarksLayer marks={marks} />
+        <MarksLayer marks={marks} highlight={highlight} />
       </svg>
     </div>
   )
-}
+})
 
 /**
  * Sketch Detail (design handoff, "Sketch Page - Grouped"; design doc,
@@ -84,6 +86,19 @@ export default function SketchDetail() {
   const sketchesVersion = useSketchesVersion()
 
   const [s, setS] = useState(null)
+  // The plan card is Capture's (PlanReadCard), read only: a tapped
+  // principle or tip lights its strokes on the plan photo (November 29,
+  // 2026). On a phone the photo sits above the card, so it scrolls into
+  // view when it is off screen.
+  const [highlight, setHighlight] = useState([])
+  const planImageRef = useRef(null)
+  function showStrokes(ids) {
+    setHighlight(ids)
+    const box = planImageRef.current?.getBoundingClientRect()
+    if (ids.length && box && (box.bottom < 80 || box.top > window.innerHeight - 80)) {
+      planImageRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }
   const [error, setError] = useState(null)
   const [nearby, setNearby] = useState([])
   // The Instagram images (ShareButtons), made once per sketch and its uploads.
@@ -177,12 +192,6 @@ export default function SketchDetail() {
   const sketchPaints = (s.palettes?.sketch || []).map(paintById).filter(Boolean)
   const latestCritique = viewer === 'owner' ? s.critiques?.[s.critiques.length - 1] : null
   const carried = (s.plan_read?.principles || []).filter((p) => p.group !== 'none')
-  // A principle's tips, as the Plan tab lists them (PlanReadCard): its own,
-  // then its relationships' tips, at most 3.
-  const tipsOf = (p) => [
-    ...(p.tips || []),
-    ...(s.plan_read?.relationships || []).filter((r) => r.principle === p.principle).flatMap((r) => r.tips || []),
-  ].slice(0, 3)
   // The owner's bookmarks: the last choice per tip wins.
   const bookmarked = new Set()
   for (const c of s.session_choices || []) {
@@ -463,30 +472,14 @@ export default function SketchDetail() {
         <section className="ed-section">
           <h2 className="ed-kicker m-0">The composition plan</h2>
           <div className="grid gap-8 md:grid-cols-2 md:gap-14">
-            <PlanImage src={reference} marks={s.marks || []} />
-            <div className="flex flex-col">
-              <h3 className="m-0 font-sans text-lg font-normal">Design principles</h3>
-              {viewer === 'owner' && carried.length > 0 && (
-                <p className="ed-note m-0 pb-2">What the AI read in your strokes. Your bookmarked tips are marked.</p>
+            <PlanImage ref={planImageRef} src={reference} marks={s.marks || []} highlight={highlight} />
+            <div className="flex flex-col gap-4">
+              {viewer === 'owner' && s.plan_read && (
+                <div className="rounded-xl bg-sc-panel p-4 text-white">
+                  <PlanReadCard planRead={s.plan_read} onHighlight={showStrokes} bookmarks={bookmarked} />
+                </div>
               )}
               <dl className="m-0">
-                {viewer === 'owner' && carried.map((p) => (
-                  <div key={p.principle} className="ed-row">
-                    <dt>{p.principle}</dt>
-                    <dd className="flex flex-col gap-1">
-                      {p.why && <span>{p.why}</span>}
-                      {tipsOf(p).map((t) => {
-                        const on = bookmarked.has(`${p.principle}:${t.name}`)
-                        return (
-                          <span key={t.name} className={`ed-note flex items-start gap-2 ${on ? '-ml-2 bg-[var(--ed-field-bg)] py-1 pl-2 pr-2 text-ink/80' : ''}`}>
-                            <span className="flex-1">{t.name}: {t.tip}</span>
-                            {on && <Icon name="bookmark-filled" size={14} className="mt-0.5 shrink-0" aria-label="Bookmarked" />}
-                          </span>
-                        )
-                      })}
-                    </dd>
-                  </div>
-                ))}
                 {viewer !== 'owner' && s.plan_short?.length > 0 && (
                   <div className="ed-row"><dt>Focus</dt><dd>{s.plan_short.join(', ')}</dd></div>
                 )}
