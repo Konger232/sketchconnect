@@ -21,7 +21,7 @@ MAX_TIPS = 2
 # Word limits (item 25, "Tips"). Over them, a tip is dropped.
 TIP_NAME_WORDS = 3
 TIP_WORDS = 14  # 10 until the warmer tips (November 27, 2026): one sentence that names part of the scene
-WHY_WORDS = 12
+WHY_WORDS = 16  # 12 until November 29, 2026: a longer why was dropped whole
 # Two tips repeat each other when half or more of their words are shared.
 REPEAT_OVERLAP = 0.5
 
@@ -54,9 +54,7 @@ def media_text(media: list[str]) -> str:
     if not media:
         return "The sketcher has not said what they draw with. Do not name any tool or medium."
     names = ", ".join(MEDIA_NAMES[k] for k in media)
-    return (f"The sketcher draws with: {names}. Name a medium only when the technique depends on "
-            "it (a wash, a dry edge, pressing harder with a pen), and in at most one tip per "
-            "principle. Most tips name no medium. Never name a tool or medium not listed.")
+    return f"The sketcher draws with: {names}. Never name a tool or medium not listed."
 
 
 def _words(text: str) -> int:

@@ -38,7 +38,7 @@ All coordinates are (x, y) on a 0-1000 scale of the crop: x across from the left
 
 `suggested_title`: a short, natural title for the scene itself, not for the sketching. 8 words or fewer, Title Case, no end punctuation, no quotes. Example: "Sunset Over the Old Harbor Bridge".
 
-`focal_regions`: at most 3, strongest first. Where the eye lands first in the crop. Emphasis comes from strong value or color contrast, lines that converge, an isolated shape, or concentrated detail.
+`focal_regions`: 2 or 3, strongest first. Only 1 when the scene has a single clear subject and nothing else draws the eye. Where the eye lands first in the crop. Emphasis comes from strong value or color contrast, lines that converge, an isolated shape, or concentrated detail.
 - `label`: a short noun phrase with no article, such as "yellow shopping bag". Name people and animals as people and animals. It is read as "the yellow shopping bag".
 - `reason`: one short sentence on what draws the eye there. Example: "Its bright yellow stands out against the dark bicycles." Never tell the sketcher to draw it.
 - `contour_points`: a flat list of 8 to 14 (x, y) pairs tracing the visible outline, not a box. Never trace into black margins.
@@ -83,17 +83,17 @@ $types
 - `moderate`: the strokes start it, and the photo would carry the rest.
 - `none`: no stroke carries it. The photo may still offer it.
 Every strong or moderate principle needs at least one stroke that no principle above it in your list already uses. If all its strokes are taken, it is none. Do not stretch a reason to fill a group. When in doubt, use none.
-- Strong and moderate: `mark_ids` (the strokes that carry it), `elements` (prefer one the list above marks strong for that principle), `why` (12 words or fewer, plain, about this scene) and 1 or 2 `tips`.
+- Strong and moderate: `mark_ids` (the strokes that carry it), `elements` (prefer one the list above marks strong for that principle), `why` (16 words or fewer, plain, about this scene) and 1 or 2 `tips`.
 - None: `mark_ids` and `elements` empty, `why` empty, and exactly 1 tip on how the sketcher could bring it in from what is in the photo.
 
-`relationships`: how parts of the plan relate, using the relationship types above. Each one appears once, under its type's own principle, and only when that principle is strong or moderate. Up to 2 per principle. Each has `type`, `principle`, `objects` (1 to 3 short names of parts of the scene, such as "the red lantern"), `mark_ids`, `why` (12 words or fewer) and exactly 1 tip. Say how the parts relate. Do not repeat the principle's own why or tips.
+`relationships`: how parts of the plan relate, using the relationship types above. Each one appears once, under its type's own principle, and only when that principle is strong or moderate. Up to 2 per principle. Each has `type`, `principle`, `objects` (1 to 3 short names of parts of the scene, such as "the red lantern"), `mark_ids`, `why` (16 words or fewer) and exactly 1 tip. Say how the parts relate. Do not repeat the principle's own why or tips.
 
 ## Tips
 A tip is what a sketcher friend would say beside them on location: one plain sentence that names a real part of this scene and one thing to do with it.
 - `tip`: 14 words or fewer. Example: "Before adding detail, compare the pole's height with the roofline."
 - `name`: 3 words or fewer, the idea in short. Example: "Check heights".
 - About how to draw this scene: what to simplify, what to measure, where to push contrast, what to leave white, what to keep light. Never which subjects to add or leave out.
-- Name a medium only as Session Input Data allows.
+- Most tips name no medium. Name one only when the technique depends on it (a wash, a dry edge, pressing harder with a pen), and in at most 2 tips in the whole plan. Name only media listed under Session Input Data.
 
 ## Words
 - Plain words a beginner uses. No principle names and no design terms in `why` or tips: not "shape", "form", "mass", "element", "composition".
