@@ -4,7 +4,7 @@ import ConfirmDialog from './ConfirmDialog'
 import Icon from './Icon'
 import InfoTip from './InfoTip'
 import NoteRecorder from './NoteRecorder'
-import { api, isOffline } from '../../lib/api'
+import { api, isOffline, OFFLINE_MESSAGE } from '../../lib/api'
 import { trySave } from '../../lib/pendingSaves'
 import { dateLabel, timeLabel } from '../../lib/media'
 
@@ -69,7 +69,7 @@ export function useSketchNotes(sketchId) {
       await trySave(sketchId, `note:${Date.now()}`, send)
     } catch (err) {
       setError(isOffline(err)
-        ? "No connection. The recording is kept and goes up when you're back online."
+        ? OFFLINE_MESSAGE
         : err.response?.data?.detail || 'Could not save the recording. Try again.')
     } finally { setSaving(false) }
   }
