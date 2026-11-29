@@ -372,8 +372,11 @@ export function useMarkDrawing(svgRef, { enabled, tool = 'pen', size = DEFAULT_M
  * the right panel sits below the photo. Same look as the old Guides rail
  * (the .rail classes in index.css).
  *
- *   collapsed   one "Marks" button, bottom right
- *   open        Pen, Color, Eraser, Line, Undo, and a close button. Color
+ *   open        Pen, Color, Eraser, Line, Undo, and a close button: a row
+ *               on a phone, a column on a computer. Open
+ *               whenever Outline opens (November 29, 2026): collapsed, it
+ *               was easy to miss.
+ *   collapsed   one "Tools" button, after the close button. Color
  *               and Line slide their choices out to the left, level with
  *               the button: red, yellow, green; 0.5, 1, 2.
  */
@@ -389,7 +392,7 @@ export function MarkRail({
   onUndo,
   disabled,
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const [sub, setSub] = useState(null) // 'color' | 'line' | null
 
   if (!open) {
@@ -409,13 +412,17 @@ export function MarkRail({
     </button>
   )
   const subRail = (label, items) => (
-    <div className="rail absolute right-full top-1/2 mr-3.5 -translate-y-1/2 flex-col animate-fade-in-scale" role="group" aria-label={label}>
+    // Opens above its button on a phone (the rail is a row there), to the
+    // left on a computer (a column).
+    <div className="rail absolute bottom-full left-1/2 mb-3.5 -translate-x-1/2 flex-col animate-fade-in-scale md:bottom-auto md:left-auto md:right-full md:top-1/2 md:mb-0 md:mr-3.5 md:translate-x-0 md:-translate-y-1/2" role="group" aria-label={label}>
       {items}
     </div>
   )
 
   return (
-    <div className="rail flex-col" role="toolbar" aria-label="Plan tools" aria-orientation="vertical">
+    // A row along the bottom of the photo on a phone, where a column did not
+    // fit a wide photo; a column on a computer (November 29, 2026).
+    <div className="rail flex-row md:flex-col" role="toolbar" aria-label="Plan tools">
       {button('pen', 'Pen', 'pen', { 'aria-pressed': tool === 'pen' && !sub, onClick: () => pick('pen') })}
       <div className="relative">
         {button('color', 'Color', 'color', {
