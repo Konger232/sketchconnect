@@ -148,7 +148,9 @@ def clean(raw: dict | None, visible: set[str], media: list[str], stroke_order: l
                 continue
             named = named or has
             tips.append(t)
-        p["tips"] = tips[:1] if p["group"] == "none" else tips[:MAX_TIPS]
+        # A principle in none has no tips (November 29, 2026): ideas the strokes
+        # do not carry were dropped from the card.
+        p["tips"] = [] if p["group"] == "none" else tips[:MAX_TIPS]
 
     # Which stand: Gemini's order decides.
     principles.sort(key=lambda p: (GROUPS.index(p["group"]), gem[p["principle"]]))
@@ -161,7 +163,7 @@ def clean(raw: dict | None, visible: set[str], media: list[str], stroke_order: l
             continue
         if set(p["mark_ids"]) <= used:
             to_none(p)
-            p["tips"] = p["tips"][:1]
+            p["tips"] = []
         else:
             used |= set(p["mark_ids"])
 

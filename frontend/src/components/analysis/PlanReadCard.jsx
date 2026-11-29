@@ -7,9 +7,9 @@ import Button, { BookmarkButton } from '../common/Button'
  * giving back, as one scroll with nothing to answer.
  *   1. The principles the strokes carry (strong, moderate), each in its own
  *      bordered group with its tips; a relationship's tips are listed under
- *      the principle it belongs to, with no type label. The top 2 show;
- *      "See more" shows the rest, then one line per principle the plan does
- *      not carry yet. With none carried, the card is "Ideas for this scene".
+ *      the principle it belongs to, with no type label. All of them show
+ *      (November 29, 2026); the ideas for principles the plan does not
+ *      carry, and "See more", were dropped.
  *   2. "You might want to consider adding these to your sketch": the focal
  *      areas no stroke of the sketcher's marks. Tapping one shows it in red
  *      on the photo; its bookmark adds it to the plan (the red area turns
@@ -74,14 +74,12 @@ export default function PlanReadCard({
   planRead, onHighlight, vote = null, onVote, bookmarks = new Set(), onBookmark,
   suggestions = [], onShowSuggestion, onAdopt,
 }) {
-  const [more, setMore] = useState(false)
   // What is on the photo: a principle ('p:movement'), a tip ('b:movement:1')
   // or a focal area ('s:0').
   const [lit, setLit] = useState(null)
 
   const principles = planRead?.principles || []
   const carried = principles.filter((p) => p.group !== 'none')
-  const ideas = principles.filter((p) => p.group === 'none' && p.tips?.length)
 
   function light(key, ids) {
     const next = lit === key || !ids?.length ? null : key
@@ -130,18 +128,6 @@ export default function PlanReadCard({
     })
   }
 
-  // A principle the plan does not carry yet: its one tip, to keep for later.
-  // No strokes, so nothing to highlight.
-  const ideaRow = (p) => {
-    const t = { ...p.tips[0], ids: [] }
-    const on = bookmarks.has(bookmarkKey(p.principle, t.name))
-    return row({
-      key: `i:${p.principle}`, title: cap(p.principle), text: t.tip, selected: on,
-      toggle: onBookmark ? () => onBookmark(p.principle, t, !on) : undefined,
-      label: on ? `Remove bookmark: ${t.name}` : `Bookmark: ${t.name}`,
-    })
-  }
-
   const areaRow = (sg) => row({
     key: `s:${sg.region_ref}`, title: cap(sg.label), text: sg.reason, selected: sg.adopted,
     onClick: () => showArea(sg),
@@ -174,10 +160,6 @@ export default function PlanReadCard({
     return <p className="sc-body">No plan read for this sketch.</p>
   }
 
-  const top = carried.slice(0, 2)
-  const rest = carried.slice(2)
-  const hasMore = carried.length ? rest.length > 0 || ideas.length > 0 : ideas.length > 2
-
   return (
     <div className="flex flex-col gap-3">
       <p className="font-heading text-question font-bold text-white">
@@ -188,25 +170,8 @@ export default function PlanReadCard({
         {[carried.length && 'Tap a tip to highlight the strokes.', onBookmark && 'Bookmark any you want to try.']
           .filter(Boolean).join(' ')}
       </p>
-      {carried.length ? top.map(block) : <div className="sc-options">{ideas.slice(0, 2).map(ideaRow)}</div>}
-      {hasMore && (
-        <button
-          type="button"
-          onClick={() => setMore((v) => !v)}
-          aria-expanded={more}
-          className="flex items-center gap-1 self-start text-base font-semibold text-sc-text3 hover:text-white"
-        >
-          {more ? 'See less' : 'See more'}
-          <Icon name={more ? 'chevron-up' : 'chevron-down'} size={14} />
-        </button>
-      )}
-      {more && (
-        <div className="flex animate-fade-in-up flex-col gap-3">
-          {rest.map(block)}
-          {ideas.length > (carried.length ? 0 : 2) && (
-            <div className="sc-options">{(carried.length ? ideas : ideas.slice(2)).map(ideaRow)}</div>
-          )}
-        </div>
+      {carried.length ? carried.map(block) : (
+        <p className="sc-body">Your strokes do not set up a design principle yet. Outline the shapes and edges you care about, then tap Done.</p>
       )}
       {suggestions.length > 0 && (
         <div className="flex flex-col gap-2 pt-2">
