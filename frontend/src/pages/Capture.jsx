@@ -228,6 +228,10 @@ export default function Capture() {
 
   // Returns the saved sketch's id, or null when the photo did not go up.
   async function sendPhoto(job) {
+    if (!navigator.onLine) {
+      if (job.pick === pickRef.current) { setPendingPhoto(job); setError(OFFLINE_MESSAGE) }
+      return null
+    }
     setUploading(true)
     setError(null)
     try {
@@ -490,6 +494,10 @@ export default function Capture() {
 
   // Done: everything saves, the read starts, and the sketch opens: go sketch.
   async function handleDone() {
+    // The phone knows it is offline: say so at once instead of trying each
+    // save in turn (November 29, 2026). A connection that is up but not
+    // working still fails at the first save.
+    if (!navigator.onLine) { setError(OFFLINE_MESSAGE); return }
     setReading(true)
     setError(null)
     leaveAnywayRef.current = false
@@ -512,15 +520,22 @@ export default function Capture() {
     }
   }
 
-  // The connection is back: send what was kept. The read waits for Done.
+  // The connection drops: say so at once, beside Done. It is back: clear
+  // that, and send what was kept. The read waits for Done.
   useEffect(() => {
+    function gone() { setError(OFFLINE_MESSAGE) }
     function back() {
+      setError((e) => (e === OFFLINE_MESSAGE ? null : e))
       if (pendingPhoto) { sendPhoto(pendingPhoto); return }
       if (!sketchId) return
-      ;(locked ? flushLocked() : flushAll()).then((ok) => { if (ok) setError(null) }).catch(() => {})
+      ;(locked ? flushLocked() : flushAll()).catch(() => {})
     }
+    window.addEventListener('offline', gone)
     window.addEventListener('online', back)
-    return () => window.removeEventListener('online', back)
+    return () => {
+      window.removeEventListener('offline', gone)
+      window.removeEventListener('online', back)
+    }
   })
 
   // Only Done reads the plan (November 27, 2026). Opening Tips used to
@@ -563,6 +578,11 @@ export default function Capture() {
   const leaveAnywayRef = useRef(false)
   async function requestClose() {
     if (closing) return
+    if (!leaveAnywayRef.current && !navigator.onLine && (sketchId || pendingPhoto)) {
+      leaveAnywayRef.current = true
+      setError(OFFLINE_MESSAGE)
+      return
+    }
     if (leaveAnywayRef.current || (!sketchId && !pendingPhoto)) {
       if (!sketchId) return leave()
       notifySketchesChanged()
@@ -596,6 +616,7 @@ export default function Capture() {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   async function deleteSketch() {
     setConfirmingDelete(false)
+    if (!navigator.onLine) { setError(OFFLINE_MESSAGE); return }
     setError(null)
     try {
       await api.delete(`/api/sketches/${sketchId}`)
