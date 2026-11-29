@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from '../../lib/api'
+import { api, saveErrorMessage } from '../../lib/api'
 import { notifySketchesChanged } from '../../lib/sketchEvents'
 
 /**
@@ -79,10 +79,13 @@ export function useSketchDetails({ sketchId, sketch, setSketch, enabled }) {
     )
   }
 
-  // Returns whether it saved.
+  // Returns whether it saved. The last failure is kept (lastError), so Done
+  // can tell no connection from a refused change.
+  const lastErrorRef = useRef(null)
   async function save() {
     setSaving(true)
     setSaveError(null)
+    lastErrorRef.current = null
     try {
       const { data } = await api.put(`/api/sketches/${sketchId}`, {
         title,
@@ -95,7 +98,8 @@ export function useSketchDetails({ sketchId, sketch, setSketch, enabled }) {
       setSketch((prev) => ({ ...prev, ...data }))
       return true
     } catch (err) {
-      setSaveError(err.response?.data?.detail || 'Could not save these changes.')
+      lastErrorRef.current = err
+      setSaveError(saveErrorMessage(err, 'Could not save these changes.'))
       return false
     } finally {
       setSaving(false)
@@ -123,6 +127,6 @@ export function useSketchDetails({ sketchId, sketch, setSketch, enabled }) {
     title, setTitle, fieldNotes, setFieldNotes, recordRequest, setRecordRequest,
     visibility, setVisibility, glazed, setGlazed, location, setLocation,
     editingLocation, setEditingLocation, linkable, eventError, changeEvent,
-    saving, saveError, dirty, save, flush,
+    saving, saveError, dirty, save, flush, lastError: () => lastErrorRef.current,
   }
 }

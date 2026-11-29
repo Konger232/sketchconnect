@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import PlanReadCard, { bookmarkKey } from './PlanReadCard'
 import { api } from '../../lib/api'
+import { trySave } from '../../lib/pendingSaves'
 
 /**
  * Capture's Tips (design doc, items 25 and 57): the plan read card, and
@@ -40,8 +41,11 @@ export default function AIGuidance({
   }))
   useEffect(() => () => onSuggestionChange?.(null), []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Kept and sent again when there is no connection (lib/pendingSaves).
+  // The key: a newer thumb, or the same bookmark toggled, replaces it.
   function save(entry, what) {
-    api.post(`/api/sketches/${sketchId}/session-choices`, entry)
+    const key = `choice:${entry.key}:${entry.principle || ''}:${entry.response || ''}`
+    trySave(sketchId, key, () => api.post(`/api/sketches/${sketchId}/session-choices`, entry))
       .catch((err) => console.warn(`Could not save the ${what}`, err))
   }
 
