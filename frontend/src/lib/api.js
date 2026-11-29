@@ -9,7 +9,7 @@ import { registerPaints } from '../data/paints'
 // No connection: offline, a request that never reached the server, or one
 // that timed out (November 29, 2026). Capture keeps what is not saved and
 // sends it on Done or when the connection returns.
-export const OFFLINE_MESSAGE = "No connection. Your changes are kept on this screen. Tap Done again when you're back online."
+export const OFFLINE_MESSAGE = "You're offline." // kept short (November 29, 2026)
 
 export function isOffline(err) {
   return !navigator.onLine || Boolean(err && !err.response)

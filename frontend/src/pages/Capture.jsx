@@ -261,9 +261,7 @@ export default function Capture() {
       if (job.pick !== pickRef.current) return null
       if (isOffline(err)) {
         setPendingPhoto(job)
-        setError(job.replacing
-          ? "No connection. The new photo is kept and goes up when you're back online."
-          : "No connection. Your photo is kept on this screen and goes up when you're back online.")
+        setError(OFFLINE_MESSAGE)
       } else {
         setPendingPhoto(null)
         if (job.replacing) URL.revokeObjectURL(job.url)
@@ -314,7 +312,7 @@ export default function Capture() {
       if (seed?.id !== openId) return openSaved(data)
       setSketch((prev) => ({ ...prev, plan_status: data.plan_status, plan_read: data.plan_read,
         focal_suggestions: data.focal_suggestions, session_choices: data.session_choices }))
-    }).catch((err) => setError(isOffline(err) ? 'No connection. Open the sketch again when you\'re back online.' : 'Could not open this sketch.'))
+    }).catch((err) => setError(isOffline(err) ? OFFLINE_MESSAGE : 'Could not open this sketch.'))
   }, [openId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function openSaved(data) {
@@ -412,7 +410,7 @@ export default function Capture() {
   useEffect(() => {
     if (!sketchId || marksKey === savedMarksRef.current) return
     const t = setTimeout(() => saveMarks().catch((err) => setError(isOffline(err)
-      ? "No connection. Your strokes are kept on this screen. Tap Done when you're back online."
+      ? OFFLINE_MESSAGE
       : 'Could not save your strokes.')), 1500)
     return () => clearTimeout(t)
   }, [marksKey, sketchId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -592,7 +590,7 @@ export default function Capture() {
     leaveAnywayRef.current = true
     const offline = failure.offline || isOffline(failure.err || details.lastError())
     setError(offline
-      ? "No connection. Your changes are kept on this screen. Tap Done when you're back online, or close again to leave without them."
+      ? OFFLINE_MESSAGE
       : `${saveFailed(failure.err)} Close again to leave without them.`)
   }
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -604,7 +602,7 @@ export default function Capture() {
     } catch (err) {
       if (err.response?.status !== 404) {
         setError(isOffline(err)
-          ? "No connection. The sketch was not deleted. Try again when you're back online."
+          ? OFFLINE_MESSAGE
           : 'Could not delete this sketch. Try again.')
         return
       }

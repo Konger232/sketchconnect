@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, isOffline } from '../../lib/api'
+import { api, isOffline, OFFLINE_MESSAGE } from '../../lib/api'
 import { DEFAULT_SHAPES, readMask } from '../../lib/gamutMask'
 import { kitPaintList, starterPaints } from '../../data/paints'
 import { StripImage } from './StageStrip'
@@ -51,7 +51,7 @@ export function useValueTool({ sketchId, sketch, active, enabled, photoKey }) {
     api.get(`/api/sketches/${sketchId}/value-study`, { params: { levels, scale: true } })
       .then(({ data }) => { if (photoRef.current === asked) setStudies((m) => ({ ...m, [levels]: data })) })
       .catch((err) => {
-        if (photoRef.current === asked) setError(isOffline(err) ? "You're offline. The values show when you're back online." : 'Could not read the values right now.')
+        if (photoRef.current === asked) setError(isOffline(err) ? OFFLINE_MESSAGE : 'Could not read the values right now.')
       })
   }, [active, levels, enabled, sketchId, studies, photoKey, online]) // eslint-disable-line react-hooks/exhaustive-deps
 
