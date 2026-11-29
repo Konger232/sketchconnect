@@ -20,7 +20,7 @@ MAX_RELATIONSHIPS_PER_PRINCIPLE = 2
 MAX_TIPS = 2
 # Word limits (item 25, "Tips"). Over them, a tip is dropped.
 TIP_NAME_WORDS = 3
-TIP_WORDS = 14  # 10 until the warmer tips (November 27, 2026): one sentence that names part of the scene
+TIP_WORDS = 18  # the prompt asks for 14; tips that finish the lead-in run a little longer (November 29, 2026; 10 before November 27)
 WHY_WORDS = 22  # the why is the lead-in to the tips, ending "you could:" (November 29, 2026; was 16, 12 before)
 # Two tips repeat each other when half or more of their words are shared.
 REPEAT_OVERLAP = 0.5
@@ -102,11 +102,13 @@ def clean(raw: dict | None, visible: set[str], media: list[str], stroke_order: l
     def ok_tip(t) -> dict | None:
         if not isinstance(t, dict):
             return None
-        name, tip = _text(t.get("name")), _text(t.get("tip"))
-        if not name or not tip or _words(name) > TIP_NAME_WORDS or _words(tip) > TIP_WORDS:
+        # The label is not shown (November 29, 2026): it only keys bookmarks,
+        # so a long or missing one is shortened or made from the tip, never
+        # a reason to drop the tip.
+        tip = _text(t.get("tip"))
+        if not tip or _words(tip) > TIP_WORDS or _tools_named(tip) - allowed:
             return None
-        if _tools_named(f"{name} {tip}") - allowed:
-            return None
+        name = " ".join((_text(t.get("name")) or tip).split()[:TIP_NAME_WORDS])
         return {"name": name, "tip": tip}
 
     # One entry per principle, in Gemini's order.
@@ -141,7 +143,7 @@ def clean(raw: dict | None, visible: set[str], media: list[str], stroke_order: l
             t = ok_tip(t)
             if not t:
                 continue
-            has = bool(_tools_named(f"{t['name']} {t['tip']}"))
+            has = bool(_tools_named(t['tip']))
             if has and named:
                 continue
             named = named or has

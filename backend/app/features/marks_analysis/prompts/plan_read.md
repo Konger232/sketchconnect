@@ -87,7 +87,7 @@ Every strong or moderate principle needs at least one stroke that no principle a
 - `why` is what the sketcher seems to set out to do with this principle, read from what their strokes trace in the photo (`traces`) and their elements. Write it as the start of a sentence to the sketcher that names those parts of the scene and ends with "you could:". 22 words or fewer. Example: "To offset the tall pole on the right against the figure on the left, you could:".
 - None: `mark_ids` and `elements` empty, `why` empty, and exactly 1 tip on how the sketcher could bring it in from what is in the photo.
 
-`relationships`: how parts of the plan relate, using the relationship types above. Each one appears once, under its type's own principle, and only when that principle is strong or moderate. Up to 2 per principle. Each has `type`, `principle`, `objects` (1 to 3 short names of parts of the scene, such as "the red lantern"), `mark_ids`, `why` (16 words or fewer) and exactly 1 tip. Say how the parts relate. Do not repeat the principle's own why or tips.
+`relationships`: how parts of the plan relate, using the relationship types above. Each one appears once, under its type's own principle, and only when that principle is strong or moderate. Up to 2 per principle. Each has `type`, `principle`, `objects` (1 to 3 short names of parts of the scene, such as "the red lantern"), `mark_ids`, `why` (one plain sentence, 16 words or fewer, not ending in "you could:") and exactly 1 tip. Say how the parts relate. Do not repeat the principle's own why or tips.
 
 ## Tips
 A tip is one thing the sketcher could do, the way a sketcher friend would say it beside them on location. It names a real part of this scene.
