@@ -121,7 +121,7 @@ export default function PlanReadCard({
     // The tip finishes the principle's lead-in ("…, you could:"), so its
     // label is not shown (November 29, 2026). The label still keys bookmarks.
     return row({
-      key, text: t.tip, selected: on,
+      key, text: cap(t.tip), selected: on, // a capital first letter (November 29, 2026)
       onClick: () => light(key, t.ids),
       toggle: onBookmark ? () => onBookmark(p.principle, t, !on) : undefined,
       label: on ? `Remove bookmark: ${t.name}` : `Bookmark: ${t.name}`,

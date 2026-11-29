@@ -91,7 +91,7 @@ Every strong or moderate principle needs at least one stroke that no principle a
 
 ## Tips
 A tip is one thing the sketcher could do, the way a sketcher friend would say it beside them on location. It names a real part of this scene.
-- A strong or moderate principle's tips, and its relationships' tips, finish its `why`. Start with a lowercase verb, no full stop, 14 words or fewer. Example, after the `why` above: "leave the open white wall on the left as bare paper".
+- A strong or moderate principle's tips, and its relationships' tips, finish its `why`. Start with a verb and a capital letter, no full stop, 14 words or fewer. Example, after the `why` above: "Leave the open white wall on the left as bare paper".
 - `name`: 3 words or fewer, a label for the tip. It is not shown to the sketcher.
 - About how to draw this scene: what to simplify, what to measure, where to push contrast, what to leave white, what to keep light. Never which subjects to add or leave out.
 - Most tips name no medium. Name one only when the technique depends on it (a wash, a dry edge, pressing harder with a pen), and in at most 2 tips in the whole plan. Name only media listed under Session Input Data.

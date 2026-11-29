@@ -501,7 +501,7 @@ export default function SketchDetail() {
                                 : on ? '-ml-2 bg-[var(--ed-field-bg)] py-1 pl-2 pr-2 text-ink/80' : 'hover:text-ink'}`}>
                             {/* The tip finishes the why ("…, you could:"); its label is not shown. */}
                             <span aria-hidden="true">•</span>
-                            <span className="flex-1">{t.tip}</span>
+                            <span className="flex-1">{cap(t.tip)}</span>
                             {on && <Icon name="bookmark-filled" size={14} className="mt-0.5 shrink-0" aria-label="Bookmarked" />}
                           </button>
                         )
