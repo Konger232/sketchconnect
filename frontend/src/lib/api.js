@@ -6,8 +6,10 @@ import { registerPaints } from '../data/paints'
 // Supabase session's JWT is attached to every request (design doc,
 // Section 3, Auth: "Every request from React to the middle server carries
 // this token").
-// Offline, or the request never reached the server (November 29, 2026).
-export const OFFLINE_MESSAGE = "You're offline. Your changes are kept here. Tap Done again when you're back online."
+// No connection: offline, a request that never reached the server, or one
+// that timed out (November 29, 2026). Capture keeps what is not saved and
+// sends it on Done or when the connection returns.
+export const OFFLINE_MESSAGE = "No connection. Your changes are kept on this screen. Tap Done again when you're back online."
 
 export function isOffline(err) {
   return !navigator.onLine || Boolean(err && !err.response)
@@ -27,6 +29,14 @@ export const api = axios.create({
   // so this doesn't need to be hardcoded per-device. VITE_API_URL in .env
   // still wins when set explicitly.
   baseURL: import.meta.env.VITE_API_URL || `http://${window.location.hostname}:8000`,
+})
+
+// A request on a weak phone signal can hang for minutes. Give up after a
+// while, so the sketcher hears "No connection" and can try again: 45
+// seconds, or 3 minutes for one carrying files (November 29, 2026).
+api.interceptors.request.use((config) => {
+  if (config.timeout == null || config.timeout === 0) config.timeout = config.data instanceof FormData ? 180000 : 45000
+  return config
 })
 
 // The same GET already on its way: share it rather than send it twice (React

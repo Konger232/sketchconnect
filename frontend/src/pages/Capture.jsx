@@ -19,6 +19,7 @@ import ShapeOutlineOverlay from '../components/analysis/ShapeOutlineOverlay'
 import SketchDetailsForm from '../components/analysis/SketchDetailsForm'
 import { useSketchDetails } from '../components/analysis/useSketchDetails'
 import { api, isOffline, OFFLINE_MESSAGE, saveErrorMessage } from '../lib/api'
+import { flushPending } from '../lib/pendingSaves'
 import { notifySketchesChanged } from '../lib/sketchEvents'
 import { shrinkPhoto } from '../lib/shrinkPhoto'
 import { previewUrl } from '../lib/previewUrl'
@@ -184,61 +185,93 @@ export default function Capture() {
     drawing.clear()
   }
 
+  // A picked photo that could not go up for lack of connection: kept, and
+  // sent on Done or when the connection returns (November 29, 2026). On a
+  // phone, a photo taken in the app is often not in the photo library, so
+  // picking it again is not always possible.
+  const [pendingPhoto, setPendingPhoto] = useState(null)
+
   async function handleFile(e) {
     const picked = e.target.files?.[0]
     e.target.value = '' // the same file can be picked again
     if (!picked) return
     const pick = ++pickRef.current
     setError(null)
+    setPendingPhoto(null)
     const justTaken = Date.now() - picked.lastModified < JUST_TAKEN_MS
     // Asked now, while the photo is prepared. Library photos never ask.
     const position = justTaken ? devicePosition() : null
-    // Replacing: the old photo, crop and strokes stay on screen until the
-    // new photo is saved, and stay for good if it fails (QA, November 27,
-    // 2026). A first photo shows at once.
-    const replacing = sketchId
-    let url = null
-    const show = () => {
-      if (replacing) startOver()
-      setPreview((old) => { if (old) URL.revokeObjectURL(old); return url })
-    }
+    let f, url
     try {
       // A photo just taken goes up at 2400 px (November 19, 2026). Library
       // photos go as they are: their location is read from the file.
-      const f = justTaken ? await shrinkPhoto(picked) : picked
+      f = justTaken ? await shrinkPhoto(picked) : picked
       if (pick !== pickRef.current) return
       url = await previewUrl(f)
-      if (pick !== pickRef.current) return URL.revokeObjectURL(url)
-      if (!replacing) show()
-      setUploading(true)
+    } catch {
+      if (pick === pickRef.current) setError('Could not read this photo. Try another one.')
+      return
+    }
+    if (pick !== pickRef.current) return URL.revokeObjectURL(url)
+    // Replacing: the old photo, crop and strokes stay on screen until the
+    // new photo is saved, and stay for good if it fails (QA, November 27,
+    // 2026). A first photo shows at once.
+    const job = { pick, f, url, justTaken, position, replacing: sketchId, editing }
+    if (!job.replacing) showPhoto(job)
+    await sendPhoto(job)
+  }
+
+  function showPhoto(job) {
+    if (job.replacing) startOver()
+    setPreview((old) => { if (old && old !== job.url) URL.revokeObjectURL(old); return job.url })
+  }
+
+  // Returns the saved sketch's id, or null when the photo did not go up.
+  async function sendPhoto(job) {
+    setUploading(true)
+    setError(null)
+    try {
       const form = new FormData()
-      form.append('image', f)
-      if (editing) {
-        const { data } = await api.post(`/api/sketches/${sketchId}/photo`, form)
-        if (pick !== pickRef.current) return
-        show()
+      form.append('image', job.f)
+      if (job.editing) {
+        const { data } = await api.post(`/api/sketches/${job.replacing}/photo`, form)
+        if (job.pick !== pickRef.current) return null
+        setPendingPhoto(null)
+        showPhoto(job)
         setSketch((prev) => ({ ...prev, ...data, plan_read: null, focal_suggestions: [] }))
-        return
+        return job.replacing
       }
       if (captureEvent?.id) form.append('event_id', captureEvent.id)
-      if (justTaken) {
+      if (job.justTaken) {
         form.append('camera', 'true')
-        const pos = await Promise.race([position, new Promise((r) => setTimeout(() => r(null), 4000))])
-        if (pos) {
-          form.append('device_lat', String(pos.lat))
-          form.append('device_lon', String(pos.lon))
+        if (job.pos === undefined) job.pos = await Promise.race([job.position, new Promise((r) => setTimeout(() => r(null), 4000))])
+        if (job.pos) {
+          form.append('device_lat', String(job.pos.lat))
+          form.append('device_lon', String(job.pos.lon))
         }
       }
       const { data } = await api.post('/api/sketches', form)
-      if (replacing) api.delete(`/api/sketches/${replacing}`).catch(() => { /* best effort */ })
-      if (pick !== pickRef.current) return
-      if (replacing) show()
+      if (job.replacing) api.delete(`/api/sketches/${job.replacing}`).catch(() => { /* best effort */ })
+      if (job.pick !== pickRef.current) return null
+      setPendingPhoto(null)
+      if (job.replacing) showPhoto(job)
       setSketch({ ...data, is_owner: true })
+      return data.id
     } catch (err) {
-      if (replacing && url) URL.revokeObjectURL(url)
-      if (pick === pickRef.current) setError(isOffline(err) ? "You're offline. Pick the photo again when you're back online." : err.response?.data?.detail || 'Could not save this photo.')
+      if (job.pick !== pickRef.current) return null
+      if (isOffline(err)) {
+        setPendingPhoto(job)
+        setError(job.replacing
+          ? "No connection. The new photo is kept and goes up when you're back online."
+          : "No connection. Your photo is kept on this screen and goes up when you're back online.")
+      } else {
+        setPendingPhoto(null)
+        if (job.replacing) URL.revokeObjectURL(job.url)
+        setError(err.response?.data?.detail || 'Could not save this photo.')
+      }
+      return null
     } finally {
-      if (pick === pickRef.current) setUploading(false)
+      if (job.pick === pickRef.current) setUploading(false)
     }
   }
 
@@ -281,7 +314,7 @@ export default function Capture() {
       if (seed?.id !== openId) return openSaved(data)
       setSketch((prev) => ({ ...prev, plan_status: data.plan_status, plan_read: data.plan_read,
         focal_suggestions: data.focal_suggestions, session_choices: data.session_choices }))
-    }).catch(() => setError('Could not open this sketch.'))
+    }).catch((err) => setError(isOffline(err) ? 'No connection. Open the sketch again when you\'re back online.' : 'Could not open this sketch.'))
   }, [openId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function openSaved(data) {
@@ -378,7 +411,9 @@ export default function Capture() {
   }
   useEffect(() => {
     if (!sketchId || marksKey === savedMarksRef.current) return
-    const t = setTimeout(() => saveMarks().catch(() => setError('Could not save your strokes.')), 1500)
+    const t = setTimeout(() => saveMarks().catch((err) => setError(isOffline(err)
+      ? "No connection. Your strokes are kept on this screen. Tap Done when you're back online."
+      : 'Could not save your strokes.')), 1500)
     return () => clearTimeout(t)
   }, [marksKey, sketchId]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -392,6 +427,8 @@ export default function Capture() {
     // save that failed, counts here too (QA, November 27, 2026).
     await value.flush()
     await color.flush()
+    // Voice notes, bookmarks and thumbs kept for lack of connection.
+    await flushPending(sketchId)
     return true
   }
 
@@ -401,7 +438,7 @@ export default function Capture() {
   const readKeyRef = useRef(null)
   const planKey = JSON.stringify([marksKey, crop.frame(), media])
   async function readPlan() {
-    if (!(await flushAll())) { setTool('details'); return false }
+    if (!(await flushAll())) return false
     const form = new FormData()
     form.append('media', media.join(','))
     const { data } = await api.post(`/api/sketches/${sketchId}/read-plan`, form)
@@ -410,26 +447,83 @@ export default function Capture() {
     return true
   }
 
-  // Done: the read starts, and the sketch opens: go sketch.
+  // ===== DONE, CLOSE AND NO CONNECTION (November 29, 2026) =====
+  // One rule for every save: what could not be saved is kept on this
+  // screen, and Done sends it all again, in order: a photo still to go up,
+  // the details, crop, strokes, tools, studies, voice notes and bookmarks,
+  // then the plan read. The connection coming back does the same, without
+  // the read. Closed or reloaded before then, what was kept is lost.
+
+  // Why a save failed, for the line beside Done. err is null when the
+  // details refused to save (flushAll returned false).
+  function saveFailed(err) {
+    const e = err || details.lastError()
+    if (isOffline(e)) return OFFLINE_MESSAGE
+    if (!err) {
+      setTool('details')
+      return 'Could not save your changes. Check About the sketch and try again.'
+    }
+    return err.response?.data?.detail || 'Could not save your changes. Try again.'
+  }
+
+  // Saves for a sketch with a final: only the details, picks and notes.
+  async function flushLocked() {
+    if (!(await details.flush())) return false
+    await saveMedia()
+    await flushPending(sketchId)
+    return true
+  }
+
+  // A first photo kept for lack of connection makes a new sketch when it
+  // goes up. Done and close then carry on once that sketch is loaded.
+  const afterUploadRef = useRef(null) // 'done' | 'close'
+  async function sendKeptPhoto(then) {
+    const id = await sendPhoto(pendingPhoto)
+    if (id && id !== sketchId) afterUploadRef.current = then
+    return id
+  }
+  useEffect(() => {
+    const then = afterUploadRef.current
+    if (!then || !sketchId) return
+    afterUploadRef.current = null
+    if (then === 'done') handleDone()
+    else requestClose()
+  }, [sketchId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Done: everything saves, the read starts, and the sketch opens: go sketch.
   async function handleDone() {
     setReading(true)
     setError(null)
+    leaveAnywayRef.current = false
     try {
+      if (pendingPhoto) {
+        const id = await sendKeptPhoto('done')
+        if (!id || id !== sketchId) return // failed, or carries on once the new sketch loads
+      }
       // After the final, only the details can change: nothing to read.
-      if (locked ? !(await details.flush()) : !(await readPlan())) {
-        setTool('details')
-        setError(navigator.onLine ? 'Could not save your changes. Check About the sketch and try again.' : OFFLINE_MESSAGE)
+      if (!(await (locked ? flushLocked() : readPlan()))) {
+        setError(saveFailed(null))
         return
       }
-      if (locked) await saveMedia()
       notifySketchesChanged()
       navigate(`/sketches/${sketchId}`, { replace: true })
     } catch (err) {
-      setError(saveErrorMessage(err, 'Could not save this sketch.'))
+      setError(saveFailed(err))
     } finally {
       setReading(false)
     }
   }
+
+  // The connection is back: send what was kept. The read waits for Done.
+  useEffect(() => {
+    function back() {
+      if (pendingPhoto) { sendPhoto(pendingPhoto); return }
+      if (!sketchId) return
+      ;(locked ? flushLocked() : flushAll()).then((ok) => { if (ok) setError(null) }).catch(() => {})
+    }
+    window.addEventListener('online', back)
+    return () => window.removeEventListener('online', back)
+  })
 
   // Only Done reads the plan (November 27, 2026). Opening Tips used to
   // start a read too, and the sketcher could change the plan while it ran.
@@ -465,31 +559,56 @@ export default function Capture() {
   }
   // A save that fails keeps Capture open, with the error, so nothing is
   // lost without the sketcher knowing (QA CAP-05, November 27, 2026).
+  // Closing again leaves anyway: on a phone with no connection, the
+  // sketcher must still be able to leave (November 29, 2026).
   const [closing, setClosing] = useState(false)
+  const leaveAnywayRef = useRef(false)
   async function requestClose() {
-    if (!sketchId) return leave()
     if (closing) return
+    if (leaveAnywayRef.current || (!sketchId && !pendingPhoto)) {
+      if (!sketchId) return leave()
+      notifySketchesChanged()
+      return navigate(`/sketches/${sketchId}`, { replace: true })
+    }
     setClosing(true)
     setError(null)
+    let failure = null
     try {
-      if (!(await flushAll())) {
-        setTool('details')
-        setError(navigator.onLine ? 'Could not save your changes. Check About the sketch and try again.' : OFFLINE_MESSAGE)
-        return
+      if (pendingPhoto) {
+        const id = await sendKeptPhoto('close')
+        if (!id) failure = { offline: true }
+        else if (id !== sketchId) return // carries on once the new sketch loads
       }
+      if (!failure && !(await (locked ? flushLocked() : flushAll()))) failure = { err: null }
     } catch (err) {
-      setError(saveErrorMessage(err, 'Could not save your changes. Try again.'))
-      return
+      failure = { err }
     } finally {
       setClosing(false)
     }
-    notifySketchesChanged()
-    navigate(`/sketches/${sketchId}`, { replace: true })
+    if (!failure) {
+      notifySketchesChanged()
+      return navigate(`/sketches/${sketchId}`, { replace: true })
+    }
+    leaveAnywayRef.current = true
+    const offline = failure.offline || isOffline(failure.err || details.lastError())
+    setError(offline
+      ? "No connection. Your changes are kept on this screen. Tap Done when you're back online, or close again to leave without them."
+      : `${saveFailed(failure.err)} Close again to leave without them.`)
   }
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   async function deleteSketch() {
     setConfirmingDelete(false)
-    try { await api.delete(`/api/sketches/${sketchId}`) } catch { /* best effort */ }
+    setError(null)
+    try {
+      await api.delete(`/api/sketches/${sketchId}`)
+    } catch (err) {
+      if (err.response?.status !== 404) {
+        setError(isOffline(err)
+          ? "No connection. The sketch was not deleted. Try again when you're back online."
+          : 'Could not delete this sketch. Try again.')
+        return
+      }
+    }
     leave()
   }
 
@@ -693,7 +812,7 @@ export default function Capture() {
           {/* Everything saves as you go. Delete is the trash can, top right.
               An error sits here, beside Done, where it is always in view. */}
           {error && <p role="alert" className="mr-auto text-sm leading-snug text-accent">{error}</p>}
-          <Button variant="action" onClick={handleDone} disabled={!sketchId || uploading || reading}>
+          <Button variant="action" onClick={handleDone} disabled={(!sketchId && !pendingPhoto) || uploading || reading}>
             {reading ? 'Saving…' : 'Done'}
           </Button>
         </div>

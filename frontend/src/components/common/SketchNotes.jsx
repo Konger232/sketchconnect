@@ -4,7 +4,8 @@ import ConfirmDialog from './ConfirmDialog'
 import Icon from './Icon'
 import InfoTip from './InfoTip'
 import NoteRecorder from './NoteRecorder'
-import { api } from '../../lib/api'
+import { api, isOffline } from '../../lib/api'
+import { trySave } from '../../lib/pendingSaves'
 import { dateLabel, timeLabel } from '../../lib/media'
 
 /**
@@ -49,19 +50,27 @@ export function useSketchNotes(sketchId) {
     return () => clearTimeout(poll.current)
   }, [notes, load])
 
+  // A recording cannot be made again, so with no connection it is kept
+  // and sent on Done or when the connection returns (November 29, 2026).
   async function upload(kind, { blob, type, seconds }) {
     if (!blob.size) return
     setSaving(true)
     setError(null)
-    try {
+    const send = async () => {
       const form = new FormData()
       form.append('kind', kind)
       form.append('duration_s', String(seconds))
       form.append('file', blob, `${kind}.${EXT[type] || 'bin'}`)
       const { data } = await api.post(`/api/sketches/${sketchId}/notes`, form)
       setNotes((list) => [...(list || []), data])
+      setError(null)
+    }
+    try {
+      await trySave(sketchId, `note:${Date.now()}`, send)
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not save the recording. Try again.')
+      setError(isOffline(err)
+        ? "No connection. The recording is kept and goes up when you're back online."
+        : err.response?.data?.detail || 'Could not save the recording. Try again.')
     } finally { setSaving(false) }
   }
 
