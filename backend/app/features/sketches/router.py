@@ -1000,7 +1000,7 @@ async def upload_final_sketch(
 @router.get("/sketches/{sketch_id}/value-study")
 async def sketch_value_study(
     sketch_id: str,
-    levels: int = 4,
+    levels: int = 3,  # as Capture's Value Study starts (November 29, 2026)
     scale: bool = False,
     db: Session = Depends(get_db),
     sketcher_id: str | None = Depends(get_optional_sketcher_id),
