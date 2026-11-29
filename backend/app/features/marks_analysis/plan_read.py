@@ -21,7 +21,7 @@ MAX_TIPS = 2
 # Word limits (item 25, "Tips"). Over them, a tip is dropped.
 TIP_NAME_WORDS = 3
 TIP_WORDS = 14  # 10 until the warmer tips (November 27, 2026): one sentence that names part of the scene
-WHY_WORDS = 16  # 12 until November 29, 2026: a longer why was dropped whole
+WHY_WORDS = 22  # the why is the lead-in to the tips, ending "you could:" (November 29, 2026; was 16, 12 before)
 # Two tips repeat each other when half or more of their words are shared.
 REPEAT_OVERLAP = 0.5
 

@@ -111,8 +111,8 @@ export default function PlanReadCard({
         trailing={<BookmarkButton on={selected} onToggle={toggle} label={label} />}
       >
         <span className="block font-normal leading-snug">
-          <span className="font-bold">{title}</span>
-          {text && <>: {text}</>}
+          {title && <><span className="font-bold">{title}</span>{text && ': '}</>}
+          {text}
         </span>
       </Button>
     )
@@ -120,8 +120,10 @@ export default function PlanReadCard({
 
   const tipRow = (p, t, key) => {
     const on = bookmarks.has(bookmarkKey(p.principle, t.name))
+    // The tip finishes the principle's lead-in ("…, you could:"), so its
+    // label is not shown (November 29, 2026). The label still keys bookmarks.
     return row({
-      key, title: t.name, text: t.tip, selected: on,
+      key, text: t.tip, selected: on,
       onClick: () => light(key, t.ids),
       toggle: onBookmark ? () => onBookmark(p.principle, t, !on) : undefined,
       label: on ? `Remove bookmark: ${t.name}` : `Bookmark: ${t.name}`,
@@ -161,6 +163,7 @@ export default function PlanReadCard({
       >
         {cap(p.principle)}
       </button>
+      {p.why && <p className="m-0 text-base text-white/80">{p.why}</p>}
       <div className="sc-options">
         {tipsOf(p).map((t, i) => tipRow(p, t, `b:${p.principle}:${i}`))}
       </div>
