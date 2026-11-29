@@ -6,6 +6,20 @@ import { registerPaints } from '../data/paints'
 // Supabase session's JWT is attached to every request (design doc,
 // Section 3, Auth: "Every request from React to the middle server carries
 // this token").
+// Offline, or the request never reached the server (November 29, 2026).
+export const OFFLINE_MESSAGE = "You're offline. Your changes are kept here. Tap Done again when you're back online."
+
+export function isOffline(err) {
+  return !navigator.onLine || Boolean(err && !err.response)
+}
+
+// The message for a failed save: offline, the server's own reason, or the
+// fallback.
+export function saveErrorMessage(err, fallback) {
+  if (isOffline(err)) return OFFLINE_MESSAGE
+  return err?.response?.data?.detail || fallback
+}
+
 export const api = axios.create({
   // Falls back to whatever hostname the page itself was loaded from --
   // localhost on the dev machine, or its LAN IP when opened from another

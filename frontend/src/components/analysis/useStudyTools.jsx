@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../../lib/api'
+import { api, isOffline } from '../../lib/api'
 import { DEFAULT_SHAPES, readMask } from '../../lib/gamutMask'
 import { kitPaintList, starterPaints } from '../../data/paints'
 import { StripImage } from './StageStrip'
@@ -37,25 +37,42 @@ export function useValueTool({ sketchId, sketch, active, enabled, photoKey }) {
   // The value study for the picked number of values, fetched once each.
   // An answer for a photo or crop changed meanwhile is dropped (QA,
   // November 27, 2026): it would show the old crop's values.
+  // Back online: try again (November 29, 2026).
+  const [online, setOnline] = useState(0)
+  useEffect(() => {
+    const again = () => setOnline((n) => n + 1)
+    window.addEventListener('online', again)
+    return () => window.removeEventListener('online', again)
+  }, [])
   useEffect(() => {
     if (!active || !enabled || !sketchId || studies[levels]) return
     setError(null)
     const asked = photoKey
     api.get(`/api/sketches/${sketchId}/value-study`, { params: { levels, scale: true } })
       .then(({ data }) => { if (photoRef.current === asked) setStudies((m) => ({ ...m, [levels]: data })) })
-      .catch(() => { if (photoRef.current === asked) setError('Could not read the values right now.') })
-  }, [active, levels, enabled, sketchId, studies, photoKey]) // eslint-disable-line react-hooks/exhaustive-deps
+      .catch((err) => {
+        if (photoRef.current === asked) setError(isOffline(err) ? "You're offline. The values show when you're back online." : 'Could not read the values right now.')
+      })
+  }, [active, levels, enabled, sketchId, studies, photoKey, online]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The pick saves at once. flush() waits for it, so Done and closing know
-  // whether it saved (QA, November 27, 2026).
-  const savingRef = useRef(null)
+  // The pick saves at once. A pick not yet saved stays in unsavedRef until
+  // a save of it succeeds, so flush() (Done, closing) sends it again after
+  // a failure, such as going offline (QA, November 29, 2026).
+  const unsavedRef = useRef(null)
+  function send(n) {
+    const request = api.put(`/api/sketches/${sketchId}/studies`, { value_levels: n })
+      .then(() => { if (unsavedRef.current === n) unsavedRef.current = null })
+    request.catch(() => {})
+    return request
+  }
   function pick(n) {
     setLevels(n)
-    savingRef.current = api.put(`/api/sketches/${sketchId}/studies`, { value_levels: n })
-    savingRef.current.catch(() => setError('Could not save the number of values.'))
+    setError(null)
+    unsavedRef.current = n
+    send(n).catch(() => setError('Could not save the number of values.'))
   }
   async function flush() {
-    if (savingRef.current) await savingRef.current
+    if (unsavedRef.current != null) await send(unsavedRef.current)
   }
 
   const study = studies[levels]
@@ -94,24 +111,25 @@ export function useColorTool({ sketchId, sketch, enabled }) {
   // The mask saves itself a moment after a change ends. flush() saves a
   // change still waiting and resolves once it is saved, or throws, so Done
   // and closing know (QA, November 27, 2026).
-  const waitingRef = useRef(null) // the change not yet sent
-  const sendingRef = useRef(null) // the last save, in flight or done
+  // The mask not yet saved stays in unsavedRef until a save of it
+  // succeeds, so flush() sends it again after a failure, such as going
+  // offline (QA, November 29, 2026).
+  const unsavedRef = useRef(null)
   function send() {
-    const body = waitingRef.current
-    waitingRef.current = null
-    sendingRef.current = api.put(`/api/sketches/${sketchId}/studies`, { gamut_mask: body })
-    sendingRef.current.catch(() => {})
-    return sendingRef.current
+    const body = unsavedRef.current
+    const request = api.put(`/api/sketches/${sketchId}/studies`, { gamut_mask: body })
+      .then(() => { if (unsavedRef.current === body) unsavedRef.current = null })
+    request.catch(() => {})
+    return request
   }
   function save(nextShapes, sw) {
     clearTimeout(saveRef.current)
-    waitingRef.current = { shapes: nextShapes, swatches: sw }
+    unsavedRef.current = { shapes: nextShapes, swatches: sw }
     saveRef.current = setTimeout(send, 400)
   }
   async function flush() {
     clearTimeout(saveRef.current)
-    if (waitingRef.current) await send()
-    else if (sendingRef.current) await sendingRef.current
+    if (unsavedRef.current) await send()
   }
   function changeMask(next, { done } = {}) {
     setShapes(next)
