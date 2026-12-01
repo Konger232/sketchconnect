@@ -798,6 +798,7 @@ def build(dry_run: bool, me: str | None):
         if seed_logins(client):
             sys.exit("Seed data is already there. Run with --reset first.")
         db = SessionLocal()
+        db.info["skip_content_check"] = True  # our own text: no moderation calls (content_guard.py)
         for s in SKETCHERS:
             if is_taken(db, s["username"]):
                 sys.exit(f"The username {s['username']} is taken by a real profile. Rename it in SKETCHERS.")
@@ -1033,6 +1034,7 @@ def reset(dry_run: bool = False, yes: bool = False):
     files = storage.list_names(SEED_PREFIX)
     uids = list(logins.values())
     db = SessionLocal()
+    db.info["skip_content_check"] = True
     steps = []
     if uids:
         ids = lambda q: [r[0] for r in q.all()]  # noqa: E731

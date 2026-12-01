@@ -36,7 +36,7 @@ from app.core.composite import (
     was_reframed,
 )
 from app.core.gemini_service import call_gemini_json
-from app.core import content_guard, storage
+from app.core import content_guard, feedback_guard, storage
 from app.features.scene_analysis import question_bank
 from config import STYLES
 
@@ -372,6 +372,14 @@ def run_critique(db: Session, sketch: Sketch) -> None:
 
     result = call_gemini_json(prompt, response_schema(), images, mock_name="critique")
     result["decision_trace"] = clean_trace(result.get("decision_trace"))
+    # Content safety (Codex, December 1, 2026): the critique, the trace and
+    # the summary, all or nothing. Refused: FeedbackRejected, and the
+    # existing failure path shows "Feedback isn't ready" with Try again.
+    trace = result["decision_trace"]
+    feedback_guard.require_all(
+        [result.get("critique"), result.get("prior_review_summary")]
+        + [i["observation"] for k in ("habits", "opportunities") for i in trace[k]],
+        "critique")
 
     db.add(CritiqueResponse(
         sketch_id=sketch.id,

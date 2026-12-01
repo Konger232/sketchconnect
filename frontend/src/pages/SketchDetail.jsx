@@ -608,7 +608,7 @@ export default function SketchDetail() {
                 )}
                 {viewer === 'owner' && !critiquePending && final && s.critique_status === 'failed' && (
                   <div className="flex flex-col items-start gap-2">
-                    <span className="text-base text-accent">Could not get feedback this time.</span>
+                    <span className="text-base text-accent">Feedback isn't ready. You can try again.</span>
                     <Button variant="editorial" size="sm" onClick={retryFeedback}>Try again</Button>
                   </div>
                 )}

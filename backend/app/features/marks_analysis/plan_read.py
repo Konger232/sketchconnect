@@ -151,6 +151,10 @@ def clean(raw: dict | None, visible: set[str], media: list[str], stroke_order: l
         # A principle in none has no tips (November 29, 2026): ideas the strokes
         # do not carry were dropped from the card.
         p["tips"] = [] if p["group"] == "none" else tips[:MAX_TIPS]
+        # The why ends "you could:" and leads into the tips: none left, no
+        # lead-in (Codex, December 1, 2026).
+        if not p["tips"] and p["why"].rstrip().lower().endswith("you could:"):
+            p["why"] = ""
 
     # Which stand: Gemini's order decides.
     principles.sort(key=lambda p: (GROUPS.index(p["group"]), gem[p["principle"]]))

@@ -33,7 +33,7 @@ from PIL import Image
 
 from config import (DEBUG, MAX_FOCAL_REGIONS, MAX_FOCAL_SUGGESTIONS, MAX_IMAGE_DIMENSION,
                     MAX_MARK_MEANING_QUESTIONS, PLAN_THINKING)
-from app.core import composite, debug, mark_geometry
+from app.core import composite, debug, feedback_guard, mark_geometry
 from app.core import design_fundamentals as df
 from app.core.gemini_service import call_gemini_json_with_raw
 from app.core.prompt_loader import render_prompt
@@ -479,6 +479,9 @@ def analyze(pil_image: Image.Image, sketch, plan: MarksPlan) -> tuple[dict, str]
         "frame_aspect": round(w / h, 4) if h else 1.0,
         "marks_analysis": {"cleaned": cleaned},
     }
+    # Content safety (Codex, December 1, 2026): after the structural checks,
+    # before the router caches it. What fails is dropped; the rest stays.
+    feedback_guard.screen_plan(result)
     if DEBUG:
         print("\n--- Plan read ---")
         print(f"  {result['scene_type']}  |  title: {result['suggested_title']!r}")

@@ -99,8 +99,9 @@ def _data_url(img: Image.Image) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def _post(inputs) -> dict:
-    """category_scores from one moderation call. One retry, then Unavailable."""
+def _post(inputs, every: bool = False):
+    """category_scores from one moderation call (a list of them, one per
+    input, when `every`). One retry, then Unavailable."""
     body = {"model": MODERATION_MODEL, "input": inputs}
     headers = {"Authorization": f"Bearer {_key()}"}
     last = None
@@ -108,7 +109,8 @@ def _post(inputs) -> dict:
         try:
             r = httpx.post(URL, json=body, headers=headers, timeout=TIMEOUT_S)
             if r.status_code == 200:
-                return r.json()["results"][0]["category_scores"]
+                results = r.json()["results"]
+                return [x["category_scores"] for x in results] if every else results[0]["category_scores"]
             last = f"HTTP {r.status_code}"
             if r.status_code < 500 and r.status_code != 429:
                 break
@@ -140,6 +142,26 @@ def scores_for_text(text: str) -> dict:
     if mocked():
         return {}
     return _post(text)
+
+
+def scores_for_texts(texts: list[str]) -> list[dict]:
+    """Scores for several texts in one call, in order."""
+    out, ask = [{} for _ in texts], []
+    for i, t in enumerate(texts):
+        if not t or not t.strip():
+            continue
+        if _tests_on() and TEST_PHRASE in t:
+            out[i] = dict(_TEST_SCORES)
+        elif not mocked():
+            ask.append(i)
+    if ask:
+        for i, scores in zip(ask, _post([texts[i] for i in ask], every=True)):
+            out[i] = scores
+    return out
+
+
+def check_feedback_list(texts: list[str]) -> list[Verdict]:
+    return [judge(s, FEEDBACK_LIMITS) for s in scores_for_texts(texts)]
 
 
 def check_photo(img: Image.Image) -> Verdict:
