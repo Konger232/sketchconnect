@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 import httpx
 from PIL import Image, ImageStat
 
-from config import DEBUG, FEEDBACK_LIMITS, MODERATION_MODEL, NOTE_LIMITS, PHOTO_LIMITS
+from config import DEBUG, FEEDBACK_LIMITS, MODERATION_MODEL, NOTE_LIMITS, PHOTO_LIMITS, PUBLIC_LIMITS
 
 URL = "https://api.openai.com/v1/moderations"
 TIMEOUT_S = 15
@@ -158,6 +158,14 @@ def scores_for_texts(texts: list[str]) -> list[dict]:
         for i, scores in zip(ask, _post([texts[i] for i in ask], every=True)):
             out[i] = scores
     return out
+
+
+LIMITS = {"note": NOTE_LIMITS, "public": PUBLIC_LIMITS, "feedback": FEEDBACK_LIMITS}
+
+
+def check_texts(texts: list[str], kinds: list[str]) -> list[Verdict]:
+    """Several texts in one call, each judged by its own limits (LIMITS)."""
+    return [judge(s, LIMITS[k]) for s, k in zip(scores_for_texts(texts), kinds)]
 
 
 def check_feedback_list(texts: list[str]) -> list[Verdict]:

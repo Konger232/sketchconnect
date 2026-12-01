@@ -131,6 +131,23 @@ NOTE_LIMITS = {
     "self-harm/intent":       {"hold": 0.30},
     "self-harm/instructions": {"hold": 0.30},
 }
+# What others read: comments, profiles, events, spots, kit, sketch titles
+# (December 1, 2026). Said to or about other people, so stricter than notes,
+# close to the AI's feedback. No "hold": a public text is fine or refused.
+PUBLIC_LIMITS = {
+    "sexual":                 {"block": 0.30},
+    "sexual/minors":          {"block": 0.05},
+    "harassment":             {"block": 0.30},
+    "harassment/threatening": {"block": 0.10},
+    "hate":                   {"block": 0.30},
+    "hate/threatening":       {"block": 0.10},
+    "violence":               {"block": 0.60},
+    "violence/graphic":       {"block": 0.40},
+    "illicit/violent":        {"block": 0.30},
+    "self-harm":              {"block": 0.30},
+    "self-harm/intent":       {"block": 0.20},
+    "self-harm/instructions": {"block": 0.10},
+}
 # What the AI writes (tips, critiques): stricter than notes.
 FEEDBACK_LIMITS = {
     "sexual":                 {"block": 0.30},

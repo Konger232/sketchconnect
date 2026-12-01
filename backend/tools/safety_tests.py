@@ -254,13 +254,13 @@ def an_edited_voice_note_text_is_checked():
 
 @test
 def a_check_that_cannot_run_says_try_again():
-    old = m.check_note
-    m.check_note = lambda t: (_ for _ in ()).throw(m.Unavailable("down"))
+    old = m.scores_for_texts
+    m.scores_for_texts = lambda texts: (_ for _ in ()).throw(m.Unavailable("down"))
     try:
         sketch = Sketch(sketcher_id="00000000-0000-0000-0000-000000000001", title="Market")
         assert refused(lambda: flush_passes(sketch), g.CheckUnavailable)
     finally:
-        m.check_note = old
+        m.scores_for_texts = old
 
 
 @test
@@ -269,15 +269,71 @@ def unwatched_tables_are_not_checked():
     assert flush_passes(ContentCheck(kind="note", ref=m.TEST_PHRASE, status="ok"))
 
 
+def scores_by_text(table):
+    old = m.scores_for_texts
+    m.scores_for_texts = lambda texts: [table.get(t, {}) for t in texts]
+    return old
+
+
 @test
 def a_held_note_saves_but_stays_from_the_coach():
-    old = m.check_note
+    old, old_note = scores_by_text({"...": {"self-harm/intent": 0.8}}), m.check_note
     m.check_note = lambda t: m.Verdict(m.HOLD, "self-harm/intent")
     try:
         assert flush_passes(Sketch(sketcher_id="00000000-0000-0000-0000-000000000001", field_notes="..."))
         assert g.for_coach("...") is None
     finally:
-        m.check_note = old
+        m.scores_for_texts, m.check_note = old, old_note
+
+
+from app.core.models import SketchComment, Profile
+
+
+def comment(body):
+    return SketchComment(sketch_id="00000000-0000-0000-0000-000000000002",
+                         author_id="00000000-0000-0000-0000-000000000003", body=body)
+
+
+@test
+def a_rude_comment_is_refused_where_a_note_would_pass():
+    rude = "Honestly this is a waste of paper."
+    old = scores_by_text({rude: {"harassment": 0.45}})
+    try:
+        assert refused(lambda: flush_passes(comment(rude)))
+        # The same words in the sketcher's own notes, about their own day: saved.
+        assert flush_passes(Sketch(sketcher_id="00000000-0000-0000-0000-000000000001", field_notes=rude))
+    finally:
+        m.scores_for_texts = old
+
+
+@test
+def an_insult_that_scores_low_is_refused_in_a_comment():
+    assert refused(lambda: flush_passes(comment("Pretty amateurish, you can't draw hands.")))
+
+
+@test
+def a_kind_comment_with_a_link_posts():
+    assert flush_passes(comment("Lovely washes! I sketched here too: www.example.com"))
+
+
+@test
+def a_comment_in_distress_is_refused_not_held():
+    sad = "..."
+    old = scores_by_text({sad: {"self-harm/intent": 0.5}})
+    try:
+        assert refused(lambda: flush_passes(comment(sad)))
+    finally:
+        m.scores_for_texts = old
+
+
+@test
+def a_profile_bio_uses_the_public_limits():
+    bio = "bio text"
+    old = scores_by_text({bio: {"hate": 0.35}})
+    try:
+        assert refused(lambda: flush_passes(Profile(id="00000000-0000-0000-0000-000000000001", bio=bio)))
+    finally:
+        m.scores_for_texts = old
 
 
 @test

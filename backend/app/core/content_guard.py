@@ -17,9 +17,10 @@ Photos
 
 Text
   One SQLAlchemy hook (before every flush) checks the watched columns
-  (WATCHED) that are new or changed, whatever route saves them. A blocked
-  text is not saved. "hold" (a note in distress) is saved, and for_coach()
-  keeps it from the AI.
+  (WATCHED) that are new or changed, whatever route saves them, each with
+  the limits for who reads it: the sketcher's own notes, what others read,
+  and comments (stricter, plus word rules). A blocked text is not saved.
+  "hold" (a note in distress) is saved, and for_coach() keeps it from the AI.
 
 If OpenAI can't be reached, the save stops with a "try again" message
 (CheckUnavailable). Nothing the sketcher did is lost.
@@ -45,17 +46,21 @@ UNCHECKED_TEXT = "Can't check this right now. Try again."
 
 WAIT_S = 20  # Done waits at most this long for a photo still being checked
 
-# The text the hook checks: model -> columns.
+# The text the hook checks: model -> {column: kind}. "note": the sketcher's
+# own words (moderation's NOTE_LIMITS; a note in distress is held, not
+# refused). "public": what others read (PUBLIC_LIMITS). "comment": said to
+# another sketcher: PUBLIC_LIMITS and feedback_guard's word rules (insults
+# that score low, remarks on how someone looks).
 WATCHED = {
-    Sketch: ("title", "field_notes"),
-    SketchNote: ("transcript",),
-    KitItem: ("label", "note"),
-    AdmiredSketcher: ("name",),
-    Profile: ("display_name", "username", "bio"),
-    SketchComment: ("body",),
-    EventComment: ("body",),
-    Event: ("title", "description", "theme"),
-    Spot: ("name", "note"),
+    Sketch: {"title": "public", "field_notes": "note"},
+    SketchNote: {"transcript": "note"},
+    AdmiredSketcher: {"name": "note"},           # only the sketcher sees the list
+    KitItem: {"label": "public", "note": "public"},
+    Profile: {"display_name": "public", "username": "public", "bio": "public"},
+    SketchComment: {"body": "comment"},
+    EventComment: {"body": "comment"},
+    Event: {"title": "public", "description": "public", "theme": "public"},
+    Spot: {"name": "public", "note": "public"},
 }
 
 
@@ -239,20 +244,24 @@ def for_coach(text: str | None) -> str | None:
         return None
 
 
-def _changed_text(session: Session) -> list[tuple[object, str]]:
+def _changed_text(session: Session) -> list[tuple[object, str, str]]:
     found = []
     for obj in list(session.new) + list(session.dirty):
         cols = WATCHED.get(type(obj))
         if not cols:
             continue
         state = inspect(obj)
-        for col in cols:
+        for col, kind in cols.items():
             value = getattr(obj, col, None)
             if not isinstance(value, str) or not value.strip():
                 continue
             if obj in session.new or state.attrs[col].history.has_changes():
-                found.append((obj, col))
+                found.append((obj, col, kind))
     return found
+
+
+def _owner(obj):
+    return getattr(obj, "sketcher_id", None) or getattr(obj, "author_id", None) or getattr(obj, "id", None)
 
 
 @event.listens_for(Session, "before_flush")
@@ -262,18 +271,23 @@ def _check_text(session: Session, _context, _instances) -> None:
     changed = _changed_text(session)
     if not changed:
         return
-    # One call for all of it: the texts joined.
-    text = "\n\n".join(getattr(obj, col) for obj, col in changed)
+    from app.core.feedback_guard import problem  # its word rules, for comments
+    texts = [getattr(obj, col) for obj, col, _ in changed]
+    kinds = ["public" if k == "comment" else k for _, _, k in changed]
     try:
-        verdict = moderation.check_note(text)
+        verdicts = moderation.check_texts(texts, kinds)  # one call for all of it
     except moderation.Unavailable:
         raise CheckUnavailable(UNCHECKED_TEXT)
-    if verdict.blocked:
-        obj, col = changed[0]
-        refs = ",".join(f"{type(o).__tablename__}.{c}" for o, c in changed)
-        _record("note", refs, getattr(obj, "sketcher_id", None), verdict)
-        print(f"content check: text refused ({verdict.category}) in {refs}")
-        raise ContentRejected(BLOCKED_TEXT)
-    if verdict.held:
-        refs = ",".join(f"{type(o).__tablename__}.{c}" for o, c in changed)
-        _record("note", refs, getattr(changed[0][0], "sketcher_id", None), verdict)
+    for (obj, col, kind), text, verdict in zip(changed, texts, verdicts):
+        ref = f"{type(obj).__tablename__}.{col}"
+        rule = problem(text) if kind == "comment" else None
+        if rule in ("link", "instructions"):
+            rule = None  # a link or a quote is fine in a comment
+        if verdict.blocked or rule:
+            if rule and not verdict.blocked:
+                verdict = moderation.Verdict(moderation.BLOCK, f"rule:{rule}", verdict.scores)
+            _record("note", ref, _owner(obj), verdict)
+            print(f"content check: text refused ({verdict.category}) in {ref}")
+            raise ContentRejected(BLOCKED_TEXT)
+        if verdict.held:
+            _record("note", ref, _owner(obj), verdict)
