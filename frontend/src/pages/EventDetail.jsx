@@ -11,7 +11,7 @@ import AttendeesPanel from '../components/common/AttendeesPanel'
 import LocationMap from '../components/common/LocationMap'
 import SketchListMapView from '../components/common/SketchListMapView'
 import { useAuth } from '../components/common/AuthContext'
-import { api } from '../lib/api'
+import { api, saveErrorMessage } from '../lib/api'
 import { imageUrl } from '../lib/media'
 import { FORMATS, captureOpensLabel, eventWhen } from '../lib/events'
 import NameHandle from '../components/common/NameHandle'
@@ -39,6 +39,7 @@ export default function EventDetail() {
   const [showAttendees, setShowAttendees] = useState(false)
   const [copied, setCopied] = useState(null)
   const [uploading, setUploading] = useState(false)
+  const [coverError, setCoverError] = useState(null)
 
   const load = () => api.get(`/api/events/${eventId}`).then(({ data }) => setE(data))
     .catch((err) => setError(err.response?.status === 404 ? 'This event is not here any more.' : 'Could not load the event.'))
@@ -89,11 +90,14 @@ export default function EventDetail() {
     ev.target.value = ''
     if (!file) return
     setUploading(true)
+    setCoverError(null)
     try {
       const form = new FormData()
       form.append('image', file)
       const { data } = await api.post(`/api/events/${e.id}/cover`, form)
       setE((x) => ({ ...x, cover_image_url: data.cover_image_url }))
+    } catch (err) {
+      setCoverError(saveErrorMessage(err, 'Could not upload the cover. Try again.'))
     } finally { setUploading(false) }
   }
   async function toggleHidden(s) {
@@ -127,6 +131,7 @@ export default function EventDetail() {
               ? <img src={imageUrl(e.cover_image_url)} alt="" className="h-full w-full object-cover" />
               : <span className="flex h-full w-full items-center justify-center font-heading text-2xl font-semibold text-ink/40">#{e.hashtag}</span>}
           </span>
+          {coverError && <p role="alert" className="m-0 text-sm text-accent">{coverError}</p>}
           <span className="ed-kicker">{past ? 'Past · ' : ''}{FORMATS[e.format] || 'Event'}{e.org_name ? ` · ${e.org_name}` : ''}</span>
           <h1 className="ed-title">{e.title}</h1>
           <p className="m-0 text-lg">{eventWhen(e)}</p>

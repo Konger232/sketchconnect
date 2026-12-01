@@ -162,6 +162,8 @@ def read_kit_photo(body: KitReadRequest, db: Session = Depends(get_db), sketcher
     photos = kit_photos(db.get(Profile, sketcher_id))
     if body.photo >= len(photos):
         raise HTTPException(404, "No bag photo there")
+    from app.core import content_guard
+    content_guard.require_clean(db, [photos[body.photo]], sketcher_id)  # the backstop
     try:
         full = ImageOps.exif_transpose(storage.open_image(photos[body.photo])).convert("RGB")
     except Exception:

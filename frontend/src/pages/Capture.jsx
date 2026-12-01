@@ -463,7 +463,8 @@ export default function Capture() {
     if (isOffline(e)) return OFFLINE_MESSAGE
     if (!err) {
       setTool('details')
-      return 'Could not save your changes. Check About the sketch and try again.'
+      // The server's reason first: a note it refused says so (content safety).
+      return e?.response?.data?.detail || 'Could not save your changes. Check About the sketch and try again.'
     }
     return err.response?.data?.detail || 'Could not save your changes. Try again.'
   }

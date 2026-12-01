@@ -25,7 +25,7 @@ from app.core.auth import get_current_claims, get_current_sketcher_id
 from app.core.models import Profile, Sketch
 from starlette.concurrency import run_in_threadpool
 
-from app.core import storage
+from app.core import content_guard, storage
 from app.features.profile.schemas import ProfileUpdateRequest
 from app.core.media import stored_url
 from app.core.models import KitItem, KitWish
@@ -173,7 +173,10 @@ async def add_kit_photo(
     except Exception:
         raise HTTPException(400, "Could not read that photo")
     pil.thumbnail((2000, 2000))
+    # Others see it right away: only an "ok" photo (content_guard.py).
+    verdict = await run_in_threadpool(content_guard.check_photo_now, pil, sketcher_id, False)
     url = await storage.save_image_async(pil, f"kit_{uuid.uuid4()}.jpg", quality=88)
+    await run_in_threadpool(content_guard.remember, url, verdict, sketcher_id)
     profile.kit_photos = photos + [url]
     profile.kit_photo_url = profile.kit_photos[0]
     db.commit()

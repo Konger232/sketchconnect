@@ -36,7 +36,7 @@ from app.core.composite import (
     was_reframed,
 )
 from app.core.gemini_service import call_gemini_json
-from app.core import storage
+from app.core import content_guard, storage
 from app.features.scene_analysis import question_bank
 from config import STYLES
 
@@ -276,7 +276,8 @@ def voice_notes_text(db: Session, sketch: Sketch) -> str:
     recordings are never sent."""
     if not sketch.notes_for_coach:
         return "none shared"
-    typed = (sketch.field_notes or "").strip()
+    # A note that is held (one written in distress) or refused stays out.
+    typed = (content_guard.for_coach(sketch.field_notes) or "").strip()
     rows = (db.query(SketchNote.created_at, SketchNote.transcript)
             .filter(SketchNote.sketch_id == sketch.id, SketchNote.kind == "voice",
                     SketchNote.transcript.isnot(None), SketchNote.transcript != "")
@@ -284,6 +285,8 @@ def voice_notes_text(db: Session, sketch: Sketch) -> str:
     lines, total = ([f"- typed: {typed[:1500]}"] if typed else []), 0
     total = len(lines[0]) if lines else 0
     for when, text in rows:
+        if not content_guard.for_coach(text):
+            continue
         line = f"- recorded {when.strftime('%H:%M') if when else ''}: {text.strip()}"
         if total + len(line) > 4000:  # keep the prompt in bounds
             break
@@ -304,6 +307,10 @@ def run_critique(db: Session, sketch: Sketch) -> None:
         .first()
     )
     prior_review_summary = latest.critique if latest else None
+
+    # The backstop: no photo reaches the AI unchecked. Refused: the critique
+    # fails, and the sketch shows "Feedback isn't ready" with Try again.
+    content_guard.require_clean(db, content_guard.sketch_photos(db, sketch), sketch.sketcher_id)
 
     final_image = None
     if sketch.final_sketch_url:

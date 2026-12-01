@@ -46,7 +46,7 @@ from app.core.exif_utils import extract_location_and_time
 from app.features.sketches.focal_pairing import pair_focal_points, region_anchor
 from app.features.scene_analysis import question_bank
 from app.core.value_study import compute_value_study
-from app.core import storage
+from app.core import content_guard, storage
 from config import DEBUG, MAX_MARKS, MAX_POINTS_PER_MARK
 from app.features.critique_agent.router import start_critique
 from app.features.geocode.service import place_areas, reverse_geocode
@@ -400,6 +400,11 @@ async def create_sketch(
     db.refresh(sketch)
     if location:
         background_tasks.add_task(_fill_place_name, sketch.id, location["lat"], location["lon"])
+    # The photo is checked while the sketcher crops and frames; Done waits
+    # for the result (content_guard.py).
+    content_guard.check_photo_later(original_image_url, pil_image, sketcher_id)
+    if framed_image is not None:
+        content_guard.check_photo_later(reference_image_url, framed_pil, sketcher_id)
     result = attach_events(db, [_sketch_to_dict(sketch)])[0]
     t_end = time.perf_counter()
     # Where an upload's time goes (November 26, 2026), in ms.
@@ -621,6 +626,7 @@ async def save_focal_frame(
         except Exception:
             raise HTTPException(400, "Could not decode framed image")
         new_reference_url = await storage.save_image_async(framed_pil, f"{uuid.uuid4()}.jpg")
+        content_guard.check_photo_later(new_reference_url, framed_pil, sketcher_id)
 
         old_reference_url = sketch.reference_image_url
         if old_reference_url and old_reference_url != sketch.original_image_url:
@@ -668,6 +674,7 @@ async def replace_photo(
     url, data = await run_in_threadpool(
         storage.save_image_local_first, pil_image, f"{uuid.uuid4()}.jpg")
     background_tasks.add_task(storage.push, url, data)
+    content_guard.check_photo_later(url, pil_image, sketcher_id)
     for old in {sketch.reference_image_url, sketch.original_image_url} - {None}:
         _delete_upload_file(old)
     sketch.original_image_url = sketch.reference_image_url = url
@@ -1962,6 +1969,10 @@ def _make_final(db: Session, sketch: Sketch, upload: SketchUpload, persona_id: O
     sketch.final_at = upload.created_at  # the date it shows from now on
     sketch.final_sketch_provided = True
     sketch.persona_id = persona_id or None
+    # A held photo (a statue, a suggestive photo): the sketch starts private.
+    # The sketcher can share it later (content_guard.py).
+    if content_guard.sketch_held(db, sketch):
+        sketch.visibility = "private"
     start_critique(db, sketch, background_tasks)  # commits
 
 
@@ -2000,7 +2011,10 @@ async def add_upload(
         pil_image = ImageOps.exif_transpose(Image.open(io.BytesIO(contents))).convert("RGB")
     except Exception:
         raise HTTPException(400, "Could not read that image")
+    # Checked before it is stored: a refused photo is never kept.
+    verdict = await run_in_threadpool(content_guard.check_photo_now, pil_image, sketcher_id)
     url = await storage.save_image_async(pil_image, f"{uuid.uuid4()}.jpg")
+    await run_in_threadpool(content_guard.remember, url, verdict, sketcher_id)
 
     upload = SketchUpload(
         sketch_id=sketch.id, sketcher_id=sketcher_id, url=url,
@@ -2049,6 +2063,18 @@ async def add_uploads(
         except Exception:
             raise HTTPException(400, f"Could not read photo {n}. Try a JPEG or PNG.")
 
+    # Every photo is checked before any is stored, side by side.
+    async def check(n, im):
+        try:
+            return await run_in_threadpool(content_guard.check_photo_now, im, sketcher_id)
+        except content_guard.CheckUnavailable:
+            raise
+        except content_guard.ContentRejected:
+            raise content_guard.ContentRejected(
+                content_guard.BLOCKED_PHOTO if len(decoded) == 1
+                else f"Photo {n} can't be used. Try another one.")
+    verdicts = await asyncio.gather(*(check(n, im) for n, im in enumerate(decoded, start=1)))
+
     start = max((u.position for u in rows), default=-1) + 1
     # Stored side by side: a set of photos takes about as long as one.
     urls = await asyncio.gather(*(storage.save_image_async(im, f"{uuid.uuid4()}.jpg") for im in decoded))
@@ -2057,6 +2083,7 @@ async def add_uploads(
         upload = SketchUpload(sketch_id=sketch.id, sketcher_id=sketcher_id, url=url, position=start + n)
         db.add(upload)
         added.append(upload)
+        await run_in_threadpool(content_guard.remember, url, verdicts[n], sketcher_id)
     db.commit()
     if final_index is not None:
         _make_final(db, sketch, added[final_index], persona_id, background_tasks)

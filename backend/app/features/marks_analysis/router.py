@@ -36,7 +36,7 @@ from app.features.marks_analysis import debug_report, plan_read
 from app.core.auth import get_current_sketcher_id
 from app.core.database import SessionLocal, get_db
 from app.core.models import Sketch
-from app.core import storage
+from app.core import content_guard, storage
 from app.features.marks_analysis import service
 
 pillow_heif.register_heif_opener()
@@ -87,6 +87,8 @@ async def read_now(db: Session, sketch: Sketch) -> bool:
         return True
     if not sketch.reference_image_url:
         raise ValueError("This sketch has no reference photo on file")
+    # The backstop: no photo reaches the AI unchecked.
+    await run_in_threadpool(content_guard.require_clean, db, [sketch.reference_image_url], sketch.sketcher_id)
     photo = (await run_in_threadpool(storage.open_image, sketch.reference_image_url)).convert("RGB")
     photo = service.resize_if_needed(photo)
     # The plan image is drawn on the photo already loaded, at coaching size.
@@ -202,6 +204,10 @@ async def read_plan(
         raise HTTPException(404, "Sketch not found")
     if sketch.final_sketch_url:
         raise HTTPException(409, "The plan is locked once the final sketch is in.")
+    # Done: the photo's check, started when it was stored, must have passed
+    # before the AI sees it (content_guard.py). Refused: Done says why.
+    await run_in_threadpool(content_guard.require_clean, db,
+                            [sketch.original_image_url, sketch.reference_image_url], sketcher_id)
     if media is not None:
         _save_media(db, sketch, [m.strip() for m in media.split(",") if m.strip()])
     sketch.plan_status = "pending"

@@ -197,6 +197,197 @@ def no_connection_raises_unavailable():
         pass
 
 
+
+# ---- what sketchers save (content_guard.py) ----
+
+from sqlalchemy.exc import UnboundExecutionError
+from sqlalchemy.orm import Session
+
+from app.core import content_guard as g
+from app.core.models import ContentCheck, Sketch, SketchNote
+
+g._record = lambda *a, **k: None  # no database here
+
+
+def flush_passes(*objs) -> bool:
+    """True when the text check let the save through (the flush then fails
+    only for want of a database)."""
+    session = Session()
+    for o in objs:
+        session.add(o)
+    try:
+        session.flush()
+    except UnboundExecutionError:
+        return True
+    finally:
+        session.close()
+    raise AssertionError("flush passed with no database?")
+
+
+def refused(fn, cls=None):
+    try:
+        fn()
+    except g.ContentRejected as exc:
+        return cls is None or type(exc) is cls
+    return False
+
+
+@test
+def field_notes_save_as_usual():
+    assert flush_passes(Sketch(sketcher_id="00000000-0000-0000-0000-000000000001",
+                               title="Wat Pho gate", field_notes="Hot, noisy, lovely light."))
+
+
+@test
+def a_refused_field_note_is_not_saved():
+    sketch = Sketch(sketcher_id="00000000-0000-0000-0000-000000000001",
+                    field_notes=f"notes {m.TEST_PHRASE}")
+    assert refused(lambda: flush_passes(sketch))
+
+
+@test
+def an_edited_voice_note_text_is_checked():
+    note = SketchNote(sketch_id="00000000-0000-0000-0000-000000000002", sketcher_id="00000000-0000-0000-0000-000000000001",
+                      kind="voice", file_name="n.webm", content_type="audio/webm", transcript=m.TEST_PHRASE)
+    assert refused(lambda: flush_passes(note))
+
+
+@test
+def a_check_that_cannot_run_says_try_again():
+    old = m.check_note
+    m.check_note = lambda t: (_ for _ in ()).throw(m.Unavailable("down"))
+    try:
+        sketch = Sketch(sketcher_id="00000000-0000-0000-0000-000000000001", title="Market")
+        assert refused(lambda: flush_passes(sketch), g.CheckUnavailable)
+    finally:
+        m.check_note = old
+
+
+@test
+def unwatched_tables_are_not_checked():
+    # The log itself, for one: no call, no refusal.
+    assert flush_passes(ContentCheck(kind="note", ref=m.TEST_PHRASE, status="ok"))
+
+
+@test
+def a_held_note_saves_but_stays_from_the_coach():
+    old = m.check_note
+    m.check_note = lambda t: m.Verdict(m.HOLD, "self-harm/intent")
+    try:
+        assert flush_passes(Sketch(sketcher_id="00000000-0000-0000-0000-000000000001", field_notes="..."))
+        assert g.for_coach("...") is None
+    finally:
+        m.check_note = old
+
+
+@test
+def an_ordinary_note_goes_to_the_coach():
+    assert g.for_coach("Started with the roofline.") == "Started with the roofline."
+
+
+@test
+def upload_check_refuses_the_test_image():
+    assert refused(lambda: g.check_photo_now(Image.new("RGB", (300, 300), m.TEST_COLOR), "u"))
+
+
+@test
+def a_held_photo_is_fine_for_a_sketch_but_not_a_cover():
+    old = m.check_photo
+    m.check_photo = lambda img: m.Verdict(m.HOLD, "sexual")
+    try:
+        img = Image.new("RGB", (50, 50))
+        assert g.check_photo_now(img, "u").held
+        assert refused(lambda: g.check_photo_now(img, "u", allow_hold=False))
+    finally:
+        m.check_photo = old
+
+
+class FakeDB:
+    """require_clean's one query: the photo's logged status."""
+    def __init__(self, statuses):
+        self.statuses = statuses
+
+    def query(self, *a):
+        return self
+
+    def filter(self, *conds):
+        self.name = conds[-1].right.value
+        return self
+
+    def first(self):
+        status = self.statuses.get(self.name)
+        return type("Row", (), {"status": status})() if status else None
+
+
+@test
+def done_passes_a_checked_photo_and_reports_a_hold():
+    db = FakeDB({"a.jpg": "ok", "b.jpg": "hold"})
+    assert g.require_clean(db, ["/uploads/a.jpg"], "u") is False
+    assert g.require_clean(db, ["/uploads/a.jpg", "/uploads/b.jpg", None], "u") is True
+
+
+@test
+def done_refuses_a_blocked_photo():
+    assert refused(lambda: g.require_clean(FakeDB({"a.jpg": "block"}), ["/uploads/a.jpg"], "u"))
+
+
+@test
+def done_waits_for_a_check_still_running():
+    import threading
+    gate = threading.Event()
+    old = m.check_photo
+    m.check_photo = lambda img: (gate.wait(5), m.Verdict(m.BLOCK, "sexual"))[1]
+    statuses = {}
+    g._record = lambda kind, ref, sid, verdict=None, status=None: statuses.__setitem__(ref, status or verdict.status)
+    try:
+        g.check_photo_later("/uploads/slow.jpg", Image.new("RGB", (40, 40)), "u")
+        threading.Timer(0.3, gate.set).start()
+        assert refused(lambda: g.require_clean(FakeDB(statuses), ["/uploads/slow.jpg"], "u"))
+    finally:
+        m.check_photo = old
+        g._record = lambda *a, **k: None
+
+
+@test
+def done_checks_a_photo_never_checked():
+    old_open, old_check = g.storage.open_image, m.check_photo
+    g.storage.open_image = lambda url: Image.new("RGB", (40, 40))
+    m.check_photo = lambda img: m.Verdict(m.BLOCK, "violence")
+    try:
+        assert refused(lambda: g.require_clean(FakeDB({}), ["/uploads/old.jpg"], "u"))
+    finally:
+        g.storage.open_image, m.check_photo = old_open, old_check
+
+
+@test
+def done_says_try_again_when_the_check_cannot_run():
+    old_open, old_check = g.storage.open_image, m.check_photo
+    g.storage.open_image = lambda url: Image.new("RGB", (40, 40))
+    m.check_photo = lambda img: (_ for _ in ()).throw(m.Unavailable("down"))
+    try:
+        assert refused(lambda: g.require_clean(FakeDB({}), ["/uploads/x.jpg"], "u"), g.CheckUnavailable)
+    finally:
+        g.storage.open_image, m.check_photo = old_open, old_check
+
+
+@test
+def the_app_answers_422_with_the_reason():
+    from fastapi.testclient import TestClient
+    import main
+
+    @main.app.get("/__refuse_test")
+    def _refuse():
+        raise g.ContentRejected(g.BLOCKED_PHOTO)
+
+    @main.app.get("/__unchecked_test")
+    def _unchecked():
+        raise g.CheckUnavailable(g.UNCHECKED_PHOTO)
+    client = TestClient(main.app)
+    r = client.get("/__refuse_test")
+    assert r.status_code == 422 and r.json()["detail"] == g.BLOCKED_PHOTO
+    r = client.get("/__unchecked_test")
+    assert r.status_code == 503 and r.json()["detail"] == g.UNCHECKED_PHOTO
+
 if __name__ == "__main__":
     failed = 0
     for fn in TESTS:

@@ -50,7 +50,8 @@ from app.core.auth import get_current_sketcher_id, get_optional_sketcher_id
 from app.core.database import get_db
 from app.core.models import (Event, EventComment, EventHiddenSketch, EventInstructor, EventInterest, EventReport,
                              Follow, KitItem, Profile, Sketch, SketchLike)
-from app.core import storage
+from app.core import content_guard, storage
+from starlette.concurrency import run_in_threadpool
 from app.core.visibility import visible_filter
 from app.features.events.schemas import CommentRequest, EventRequest, ReportRequest
 from app.features.events.links import LINK_AFTER, capture_state
@@ -467,7 +468,10 @@ async def set_cover(event_id: str, image: UploadFile = File(...), db: Session = 
     except Exception:
         raise HTTPException(400, "Could not read that image")
     pil.thumbnail((2000, 2000))
+    # Others see it right away: only an "ok" photo (content_guard.py).
+    verdict = await run_in_threadpool(content_guard.check_photo_now, pil, me, False)
     e.cover_image_url = await storage.save_image_async(pil, f"event_{uuid.uuid4()}.jpg", quality=86)
+    await run_in_threadpool(content_guard.remember, e.cover_image_url, verdict, me)
     db.commit()
     return {"cover_image_url": e.cover_image_url}
 

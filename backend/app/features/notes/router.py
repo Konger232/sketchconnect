@@ -31,6 +31,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core import storage
+from app.core.content_guard import ContentRejected
 from app.core.auth import get_current_sketcher_id
 from app.core.database import SessionLocal, get_db
 from app.core.models import Sketch, SketchNote
@@ -212,6 +213,13 @@ def _transcribe_in_background(note_id: str) -> None:
             path = storage.fetch(n.file_name)
             n.transcript = transcribe(path.read_bytes(), n.content_type) if path else None
             n.transcript_status = "done" if path else "failed"
+            db.flush()  # the text check (content_guard.py) runs here
+        except ContentRejected:
+            # Refused or not checkable: the recording stays, without its text.
+            db.rollback()
+            n = db.get(SketchNote, note_id)
+            if n is not None:
+                n.transcript, n.transcript_status = None, "failed"
         except Exception:
             logger.exception("Voice note transcription failed for note %s", note_id)
             db.rollback()

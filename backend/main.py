@@ -52,6 +52,17 @@ async def storage_refused(request, exc: StorageError):
         "detail": "The photo could not be stored. The storage bucket refused it; the server log says why."})
 
 
+# Content safety (December 1, 2026): importing content_guard registers the
+# text check on every save. A refused photo or text answers 422 with the
+# reason; a check that could not run answers 503 ("try again").
+from app.core.content_guard import ContentRejected  # noqa: E402
+
+
+@app.exception_handler(ContentRejected)
+async def content_refused(request, exc: ContentRejected):
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.message, "code": "content"})
+
+
 @app.on_event("startup")
 def warm_up() -> None:
     """Best effort, in the background: fetch Supabase's signing keys and open
