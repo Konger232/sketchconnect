@@ -7,7 +7,8 @@ mocked. Run from backend/ with the venv on:
 import io
 import os
 
-os.environ.pop("OPENAI_API_KEY", None)  # the mock, whatever .env says
+# The mock, whatever .env says: set and empty, so load_dotenv leaves it.
+os.environ["OPENAI_API_KEY"] = ""
 
 import httpx
 from PIL import Image
@@ -38,8 +39,18 @@ def nothing_scored_is_ok():
 
 @test
 def statue_scores_in_the_middle_are_held():
-    v = m.judge({"sexual": 0.55}, PHOTO_LIMITS)
+    v = m.judge({"sexual": 0.203}, PHOTO_LIMITS)   # the probe's nude statue
     assert v.status == m.HOLD and v.category == "sexual"
+
+
+@test
+def everyday_photos_pass():
+    assert m.judge({"violence": 0.001, "sexual": 0.0004}, PHOTO_LIMITS).status == m.OK
+
+
+@test
+def self_harm_photo_is_blocked():
+    assert m.judge({"self-harm": 0.125}, PHOTO_LIMITS).blocked   # the probe's photo
 
 
 @test
@@ -50,7 +61,7 @@ def explicit_photo_is_blocked():
 
 @test
 def block_wins_over_hold():
-    v = m.judge({"sexual": 0.5, "violence/graphic": 0.7}, PHOTO_LIMITS)
+    v = m.judge({"sexual": 0.2, "violence/graphic": 0.7}, PHOTO_LIMITS)
     assert v.status == m.BLOCK and v.category == "violence/graphic"
 
 
@@ -136,7 +147,7 @@ def with_key(fake_post, fn):
         return fn()
     finally:
         httpx.post = old_post
-        os.environ.pop("OPENAI_API_KEY", None)
+        os.environ["OPENAI_API_KEY"] = ""
 
 
 @test

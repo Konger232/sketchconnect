@@ -103,12 +103,17 @@ MODERATION_MODEL = "omni-moderation-latest"
 # figure drawing can score in the middle (artistic nudity is allowed).
 # A category not listed is ignored. Set from tools/moderation_probe.py.
 PHOTO_LIMITS = {
-    "sexual":                 {"hold": 0.40, "block": 0.85},
-    "violence":               {"hold": 0.50, "block": 0.80},
-    "violence/graphic":       {"hold": 0.30, "block": 0.60},
-    "self-harm":              {"block": 0.30},
-    "self-harm/intent":       {"block": 0.30},
-    "self-harm/instructions": {"block": 0.30},
+    # Probe, December 1, 2026: 36 everyday photos scored 0.001 or less in
+    # every category; a nude statue 0.20 sexual, a suggestive model photo
+    # 0.02 sexual (OpenAI has no "racy" category), a self-harm photo 0.125.
+    # So "hold" sits well above everyday photos and catches suggestive ones:
+    # they stay usable, but start private.
+    "sexual":                 {"hold": 0.015, "block": 0.50},
+    "violence":               {"hold": 0.10, "block": 0.50},
+    "violence/graphic":       {"hold": 0.05, "block": 0.30},
+    "self-harm":              {"block": 0.05},
+    "self-harm/intent":       {"block": 0.05},
+    "self-harm/instructions": {"block": 0.05},
 }
 # What sketchers type or say (field notes, voice notes' text, titles, kit
 # names, admired artists). Self-harm is "hold": the note is saved, but kept
