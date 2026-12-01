@@ -9,7 +9,7 @@ specific spots on the photo rather than parsing narrative text.
 The Phase-0 OpenCV prototype this server used to also expose under /legacy
 (deterministic perspective/value-study, no AI) has been fully superseded --
 perspective lines by Gemini's real traced-line detection in
-features/scene_analysis/, value-study by app/core/value_study.py -- and was
+features/marks_analysis/, value-study by app/core/value_study.py -- and was
 removed along with its endpoints (see parking-lot.md).
 """
 from pathlib import Path

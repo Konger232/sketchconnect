@@ -40,11 +40,9 @@ from app.features.sketches.schemas import (
 )
 from app.core.schemas import FocalRegion, SessionChoice, normalize_source, region_points
 from app.core import design_fundamentals, rules
-from app.features.marks_analysis import question_bank as marks_bank
-from app.features.marks_analysis.service import chosen_principles, intents_from_choices, media_of
+from app.features.marks_analysis.service import media_of
 from app.core.exif_utils import extract_location_and_time
 from app.features.sketches.focal_pairing import pair_focal_points, region_anchor
-from app.features.scene_analysis import question_bank
 from app.core.value_study import compute_value_study
 from app.core import storage
 from config import DEBUG, MAX_MARKS, MAX_POINTS_PER_MARK
@@ -103,8 +101,6 @@ def _sketch_to_dict(s: Sketch, latest_critique: str | None = None, viewer_id: st
         # -- previously only surfaced during the original capture flow,
         # never persisted back out to the frontend after the fact.
         "focal_regions": (s.cached_scene_analysis or {}).get("focal_regions", []),
-        # Which grid to offer: "grid" (square) or "rule_of_thirds", by style.
-        "grid": question_bank.grid_action(s.style),
         "created_at": s.created_at,
         "final_at": s.final_at,
         "shown_at": shown_at(s),
@@ -681,14 +677,6 @@ async def replace_photo(
     return _sketch_to_dict(sketch)
 
 
-# Guided-question keys asked more than once per sketch (one per selected
-# shape, or per missed focal area). Matched with AIGuidance.jsx. The marks
-# analysis bank adds its per-shape keys (principle_intent, the seed
-# questions) and unseen.
-def _repeated_keys() -> set[str]:
-    return {"mark_meaning", "focal_suggestion"} | marks_bank.repeated_keys()
-
-
 @router.post("/sketches/{sketch_id}/session-choices")
 async def add_session_choice(
     sketch_id: str,
@@ -697,10 +685,8 @@ async def add_session_choice(
     sketcher_id: str = Depends(get_current_sketcher_id),
 ):
     """
-    Save one guided-question answer. Read later by the critique call. One
-    answer per question: a new answer to the same key (or, for answers
-    without a key, the same question text) replaces the earlier one, so
-    the critique only sees the sketcher's latest choice.
+    Save one guide answer: the plan read rating or a bookmark. Read later
+    by the critique call. A new answer replaces the earlier one.
     """
     sketch = db.query(Sketch).filter(
         Sketch.id == sketch_id, Sketch.sketcher_id == sketcher_id
@@ -733,68 +719,10 @@ async def add_session_choice(
         sketch.session_choices = kept + ([choice] if choice.get("bookmarked") else [])
         db.commit()
         return {"count": len(sketch.session_choices)}
-    repeated = _repeated_keys()
-
-    def same_question(old: dict) -> bool:
-        if old.get("key") != choice.get("key"):
-            return False
-        # Marks analysis: a question about one object or one pair is told
-        # apart by its object or pair, since its wording changes with the
-        # sketcher's names.
-        if choice.get("refs"):
-            return sorted(old.get("refs") or []) == sorted(choice["refs"])
-        if choice.get("shape_id") and choice.get("key") == "mark_meaning":
-            return old.get("shape_id") == choice["shape_id"]
-        # Other keys asked once per shape or area: the question text.
-        if choice.get("key") and choice["key"] not in repeated:
-            return True
-        return old.get("prompt") == choice["prompt"]
-
-    # "What do you want these marks to do?" (item 20): known principles
-    # only, and at most max_principles across the whole plan, counting the
-    # other answers' intents. "Not sure yet" clears the picks.
-    if choice.get("key") == "principle_intent":
-        if choice.get("undecided_principle"):
-            choice["principles"] = []
-        known = set(design_fundamentals.principle_keys())
-        picked = list(dict.fromkeys(p for p in choice.get("principles") or [] if p in known))
-        if len(picked) != len(choice.get("principles") or []):
-            raise HTTPException(400, "Unknown principle")
-        others = [c for c in (sketch.session_choices or []) if not same_question(c)]
-        total = set(chosen_principles(intents_from_choices(others))) | set(picked)
-        cap = marks_bank.max_principles()
-        if len(total) > cap:
-            raise HTTPException(422, f"{cap} is the most for one plan")
-        choice["principles"] = picked
-        # An answer by tapping strokes or scene objects (option_index -1) or
-        # in their own words is the sketcher's own goal: kept with its
-        # mark_ids and words, with no principle named.
-        own_answer = choice.get("own_words") or choice.get("option_index") == -1
-        if not picked and not choice.get("undecided_principle") and not own_answer:
-            raise HTTPException(400, "Pick a principle or Not sure yet")
-
-    # A changed answer (Back, then a new pick) can drop a principle. The
-    # answers to seed questions it opened no longer apply (item 20).
-    kept = [c for c in (sketch.session_choices or []) if not same_question(c)] + [choice]
-    # A new relationship pick for a pair drops the principle answer that
-    # followed a different relationship type for that pair.
-    if choice.get("key") == "relationship" and choice.get("refs"):
-        new_type = (choice.get("relationship") or {}).get("type")
-        kept = [
-            c for c in kept
-            if not (c.get("key") == "principle_intent" and sorted(c.get("refs") or []) == sorted(choice["refs"])
-                    and c.get("relationship_type") != new_type)
-        ]
-    intents = intents_from_choices(kept)
-
-    def still_asked(c: dict) -> bool:
-        p = c.get("requires_principle")
-        return not p or any(i["principle"] == p and set(i["mark_ids"]) & set(c.get("mark_ids") or []) for i in intents)
-
-    # Assign a new list. SQLAlchemy doesn't detect in-place edits to a JSON column.
-    sketch.session_choices = [c for c in kept if still_asked(c)]
-    db.commit()
-    return {"count": len(sketch.session_choices)}
+    # The guide now saves only the plan read rating and bookmarks (the
+    # marks analysis router saves media). Answers saved under older keys
+    # stay readable by the critique but are not written any more.
+    raise HTTPException(400, "Unknown answer key")
 
 
 @router.put("/sketches/{sketch_id}/marks/selection")

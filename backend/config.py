@@ -103,17 +103,7 @@ SUPABASE_URL = _os.environ.get("SUPABASE_URL", "")
 # logged-in user's token.
 SUPABASE_JWT_AUDIENCE = "authenticated"
 
-# --- Scene types and styles ---
-# Which guided questions each scene type may use lives in
-# app/features/scene_analysis/question_bank.json, checked against this
-# list on load (design doc, Section 11, item 12).
-SCENE_TYPES = [
-    "architectural",
-    "still_life_organic",
-    "figure",
-    "open_landscape",
-    "mixed",
-]
+# --- Styles ---
 STYLES = ["ink_and_wash", "realistic", "minimalist", "reportage"]
 
 # Focal-region cap: a design decision, not citation-backed (design doc, Sec. 6)

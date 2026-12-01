@@ -1,0 +1,71 @@
+{
+  "about": "Relationship types the plan read may name (Elements x Principles Matrix doc). Each is pinned to one element > principle cell from app/core/design_fundamentals.json. The AI writes all wording; this list only sets which types exist and what each looks for. design_relationship.py checks it on load.",
+  "types": {
+    "gesture": {
+      "element": "line",
+      "principle": "movement",
+      "looks_for": "Figures or animals facing, reaching toward, or turning away from each other. A gaze or a lean is an implied line.",
+      "example": "the two diners leaning toward each other across the table"
+    },
+    "leading": {
+      "element": "line",
+      "principle": "movement",
+      "looks_for": "Lines that carry the eye from one subject to the other",
+      "example": "tram rails running toward a clock tower"
+    },
+    "echo": {
+      "element": "shape",
+      "principle": "rhythm",
+      "looks_for": "Repeated shapes or colours in different subjects",
+      "example": "round lanterns echoing a round window"
+    },
+    "framing": {
+      "element": "space",
+      "principle": "emphasis",
+      "looks_for": "An entrance, or one or more foreground objects, around a subject further back or at the same depth, leading the eye to it",
+      "example": "a street seen between two trees and the branch above"
+    },
+    "scale": {
+      "element": "shape",
+      "principle": "proportion",
+      "looks_for": "One subject much taller, wider or bigger than the other.",
+      "example": "a man walking under a tall utility pole"
+    },
+    "value_contrast": {
+      "element": "value",
+      "principle": "emphasis",
+      "looks_for": "Light against dark: a pale subject against a dark one, or the reverse.",
+      "example": "a white umbrella against a shaded doorway"
+    },
+    "color_contrast": {
+      "element": "color",
+      "principle": "emphasis",
+      "looks_for": "Colors that pull apart: warm against cool, a complementary pair (red and green, blue and orange), or saturated against dull. The warm or saturated one comes forward.",
+      "example": "a red lantern against a blue-grey wall"
+    },
+    "texture_contrast": {
+      "element": "texture",
+      "principle": "variety",
+      "looks_for": "Rough against smooth.",
+      "example": "a rough stone wall beside a glass door"
+    },
+    "space_contrast": {
+      "element": "space",
+      "principle": "emphasis",
+      "looks_for": "A subject (positive space) set against open, empty space (negative space) around it.",
+      "example": "a lone figure against a blank wall"
+    },
+    "palette": {
+      "element": "color",
+      "principle": "unity",
+      "looks_for": "The scene held by one or two dominant colors",
+      "example": "a street all in ochre and terracotta"
+    },
+    "weight": {
+      "element": "space",
+      "principle": "balance",
+      "looks_for": "The weight on one side against the other: size, value, warm color, detail, isolation and distance from the center",
+      "example": "a large tree on the left against a small red boat on the right"
+    }
+  }
+}

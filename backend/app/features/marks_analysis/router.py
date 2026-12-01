@@ -104,7 +104,6 @@ async def read_now(db: Session, sketch: Sketch) -> bool:
     # "Untitled sketch" on the home feed. Never overwrites one.
     if result["suggested_title"] and not sketch.title:
         sketch.title = result["suggested_title"][:150]
-    sketch.scene_type = result["scene_type"]
     # A new dict: SQLAlchemy doesn't see in-place edits to a JSON column.
     sketch.cached_scene_analysis = result
     db.commit()

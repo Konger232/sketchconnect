@@ -10,7 +10,7 @@ import copy
 import re
 
 from app.core import design_fundamentals as df
-from app.features.marks_analysis import question_bank
+from app.features.marks_analysis import design_relationship
 
 GROUPS = ["strong", "moderate", "none"]
 # At most this many strong: Gemini's strongest. The rest become moderate.
@@ -174,7 +174,7 @@ def clean(raw: dict | None, visible: set[str], media: list[str], stroke_order: l
     principles.sort(key=lambda p: (GROUPS.index(p["group"]), first(p) if p["group"] != "none" else 0, gem[p["principle"]]))
 
     shown = {p["principle"]: p for p in principles if p["group"] != "none"}
-    types = question_bank.load_bank()["relationship"]["types"]
+    types = design_relationship.relationship_types_info()
     relationships, per = [], {}
     for r in raw.get("relationships") or []:
         if not isinstance(r, dict) or r.get("type") not in types:

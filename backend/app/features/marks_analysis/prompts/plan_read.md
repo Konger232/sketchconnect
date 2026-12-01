@@ -12,7 +12,7 @@ Gemini can reuse its cached start. $fundamentals and $types change only
 when their JSON files change.
 Variables:
   $fundamentals   elements, and principles with the matrix (core/design_fundamentals.py)
-  $types          the relationship types (marks_analysis/question_bank.py render_types)
+  $types          the relationship types (marks_analysis/design_relationship.py render_types)
   $media          what the sketcher draws with (plan_read.media_text)
   $strokes        the strokes and shapes, or a line saying there are none
 Write a literal dollar sign as $$.
@@ -28,13 +28,6 @@ All coordinates are (x, y) on a 0-1000 scale of the crop: x across from the left
 
 # Part 1: The scene
 `scene_summary`: one or two plain sentences on the main subject, the setting and the light. Only what is visible, said plainly: "a man in a yellow hoodie", "a red lantern". No advice.
-
-`scene_type`, exactly one:
-- `architectural`: buildings, structures or hard-edged streetscapes. Parked vehicles, bicycles, market stalls or signs in the setting stay architectural.
-- `still_life_organic`: plants, food or small objects up close, with no far horizon.
-- `figure`: one or more people as the main subject.
-- `open_landscape`: sky and natural ground (sea, beach, field) with no buildings to speak of.
-- `mixed`: only when people are as prominent as the architecture in the same crop. A street with parked bicycles and no prominent person is architectural.
 
 `suggested_title`: a short, natural title for the scene itself, not for the sketching. 8 words or fewer, Title Case, no end punctuation, no quotes. Example: "Sunset Over the Old Harbor Bridge".
 

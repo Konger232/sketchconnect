@@ -37,7 +37,7 @@ from app.core.composite import (
 )
 from app.core.gemini_service import call_gemini_json
 from app.core import storage
-from app.features.scene_analysis import question_bank
+from app.core import design_fundamentals as df
 from config import STYLES
 
 PROMPTS = Path(__file__).parent / "prompts"
@@ -52,14 +52,19 @@ MAX_OPPORTUNITIES = 2
 EVIDENCE = ["plan", "prompted", "instinct", "stages"]
 
 
+# What the scene is, judged from the photo (design doc, item 15). Saved on
+# the sketch; also the check constraint in db/schema.sql.
+SCENE_TYPES = ["architectural", "still_life_organic", "figure", "open_landscape", "mixed"]
+
+
 def principles() -> list[str]:
-    """The Berkeley elements and principles, from the question bank."""
-    return question_bank.load_bank()["principles"]
+    """The Berkeley elements and principles, from core/design_fundamentals.json."""
+    return df.element_keys() + df.principle_keys()
 
 
 def response_schema() -> dict:
     """
-    Built per call, so the principle enum follows question_bank.json. The
+    Built per call, so the principle enum follows design_fundamentals.json. The
     caps (MAX_HABITS, MAX_OPPORTUNITIES) are stated in the prompt and
     applied by clean_trace, not sent as maxItems.
     """
@@ -93,6 +98,8 @@ def response_schema() -> dict:
             "final_sketch_provided": {"type": "boolean"},
             # The style the coach sees in the final sketch (item 39).
             "style": {"type": "string", "enum": list(STYLES)},
+            # What the photo shows, judged by the coach from the original image.
+            "scene_type": {"type": "string", "enum": SCENE_TYPES},
         },
         "required": ["prior_review_summary", "decision_trace", "critique", "final_sketch_provided"],
     }
@@ -349,7 +356,6 @@ def run_critique(db: Session, sketch: Sketch) -> None:
         persona_tone=persona.tone,
         persona_priorities=", ".join(persona.priorities),
         admired_taste=admired_taste_text(db, sketch),
-        scene_type=sketch.scene_type or "unknown",
         style=sketch.style or "unspecified",
         images=" ".join(image_notes) if image_notes else render_prompt(PROMPTS / "no_image.md"),
         focal_points=describe_focal_points(sketch.focal_points),
@@ -374,6 +380,8 @@ def run_critique(db: Session, sketch: Sketch) -> None:
         prior_review_summary=result["prior_review_summary"],
         final_sketch_provided=final_image is not None,
     ))
+    if result.get("scene_type") in SCENE_TYPES:
+        sketch.scene_type = result["scene_type"]
     # The coach names the style it sees in the final sketch. It becomes the
     # sketch's style until the sketcher agrees or picks another (item 39).
     if final_image is not None and result.get("style") in STYLES:

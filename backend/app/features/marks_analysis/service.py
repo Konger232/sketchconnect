@@ -6,7 +6,7 @@ one after the other in the background. Both read the same photo, so one
 call sends it once and waits once.
 
 Returns, from one prompt (prompts/plan_read.md):
-  - the scene: scene_summary, scene_type, suggested_title, focal_regions
+  - the scene: scene_summary, suggested_title, focal_regions
   - the plan: one reading per stroke (traces, element, role, depth), and
     the plan read: every principle in a group (strong, moderate, none),
     with its strokes, elements, a why and tips, and relationships inside
@@ -38,7 +38,7 @@ from app.core import design_fundamentals as df
 from app.core.gemini_service import call_gemini_json_with_raw
 from app.core.prompt_loader import render_prompt
 from app.core.schemas import FocalRegion
-from app.features.marks_analysis import plan_read, question_bank
+from app.features.marks_analysis import plan_read, design_relationship
 from app.features.sketches.focal_pairing import region_anchor, unmarked_region_indices
 from app.features.sketches.schemas import SketcherFocalPointInput
 
@@ -49,50 +49,10 @@ ANALYSIS_VERSION = 21  # 21: no tips for principles in none (November 29, 2026);
 
 ROLES = ["perspective_guide", "eye_level", "ground_line", "contour", "big_shape",
          "gesture", "unclear"]
-SCENE_TYPES = ["architectural", "still_life_organic", "figure", "open_landscape", "mixed"]
 # How far back a stroke's subject sits in the scene (October 10, 2026).
 DEPTHS = ["foreground", "middle", "background"]
 # An id written into text the sketcher reads (m3, s1). Ids are never shown.
 _ID_IN_TEXT = re.compile(r"\b[ms]\d+\b", re.IGNORECASE)
-
-
-# ---------- intents ----------
-
-def intents_from_choices(choices: list[dict] | None) -> list[dict]:
-    """
-    The principles the sketcher works toward, from their saved answers:
-    principle_intent picks (source "intended"), and on answers saved before
-    October 3, 2026 a Yes to the old relationship question (source
-    "prompted", answer_to "relationship").
-    "Not sure yet" adds none. In answer order, one per principle and mark set.
-    """
-    out, seen = [], set()
-
-    def add(principle, mark_ids, source, answer_to=None):
-        k = (principle, tuple(sorted(mark_ids or [])))
-        if principle and k not in seen:
-            seen.add(k)
-            item = {"principle": principle, "mark_ids": list(mark_ids or []), "source": source}
-            if answer_to:
-                item["answer_to"] = answer_to
-            out.append(item)
-
-    for c in choices or []:
-        if c.get("key") == "principle_intent" and not c.get("undecided_principle"):
-            for p in c.get("principles") or []:
-                add(p, c.get("mark_ids"), "intended")
-        # Answers saved before October 3, 2026: a Yes to the old yes/no
-        # relationship question was an intent. The new relationship step
-        # only names the connection; its principle step records the intent.
-        rel = c.get("relationship") or {}
-        if c.get("key") == "relationship" and c.get("response") == "Yes" and rel.get("principle"):
-            add(rel["principle"], c.get("mark_ids"), "prompted", "relationship")
-    return out
-
-
-def chosen_principles(intents: list[dict]) -> list[str]:
-    """Distinct principles across the plan, in the order first chosen."""
-    return list(dict.fromkeys(i["principle"] for i in intents))
 
 
 # ---------- inputs ----------
@@ -176,7 +136,7 @@ def build_prompt(plan: MarksPlan, media: list[str]) -> str:
     return render_prompt(
         PROMPTS / "plan_read.md",
         fundamentals=df.render_text(),
-        types=question_bank.render_types(),
+        types=design_relationship.render_types(),
         media=plan_read.media_text(media),
         strokes=strokes,
     )
@@ -240,7 +200,6 @@ def response_schema() -> dict:
         "type": "object",
         "properties": {
             "scene_summary": {"type": "string"},
-            "scene_type": {"type": "string", "enum": SCENE_TYPES},
             "suggested_title": {"type": "string"},
             "focal_regions": {"type": "array", "items": region},
             "marks": {
@@ -280,7 +239,7 @@ def response_schema() -> dict:
                         "items": {
                             "type": "object",
                             "properties": {
-                                "type": {"type": "string", "enum": question_bank.relationship_types()},
+                                "type": {"type": "string", "enum": design_relationship.relationship_types()},
                                 "principle": {"type": "string", "enum": df.principle_keys()},
                                 "objects": {"type": "array", "items": {"type": "string"}},
                                 "mark_ids": ids,
@@ -294,7 +253,7 @@ def response_schema() -> dict:
                 "required": ["principles", "relationships"],
             },
         },
-        "required": ["scene_summary", "scene_type", "suggested_title", "focal_regions", "marks", "plan_read"],
+        "required": ["scene_summary", "suggested_title", "focal_regions", "marks", "plan_read"],
     }
 
 
@@ -380,7 +339,6 @@ def assemble(cleaned: dict, sketch, cached_scene: dict | None, selected_ids: set
     return {
         "guide_source": "marks_analysis",
         "debug": DEBUG,
-        "scene_type": scene.get("scene_type"),
         "marks": cleaned.get("marks") or [],
         "plan_read": cleaned.get("plan_read") or {"principles": [], "relationships": []},
         "areas": cleaned.get("areas") or [],
@@ -471,7 +429,6 @@ def analyze(pil_image: Image.Image, sketch, plan: MarksPlan) -> tuple[dict, str]
     w, h = pil_image.size
     result = {
         "scene_summary": _text(raw.get("scene_summary")),
-        "scene_type": raw.get("scene_type") if raw.get("scene_type") in SCENE_TYPES else "mixed",
         "suggested_title": _text(raw.get("suggested_title")) or None,
         "focal_regions": clean_regions(raw.get("focal_regions")),
         # Stored with the result, so later geometry checks measure in the
@@ -481,7 +438,7 @@ def analyze(pil_image: Image.Image, sketch, plan: MarksPlan) -> tuple[dict, str]
     }
     if DEBUG:
         print("\n--- Plan read ---")
-        print(f"  {result['scene_type']}  |  title: {result['suggested_title']!r}")
+        print(f"  title: {result['suggested_title']!r}")
         print(f"  summary: {result['scene_summary']}")
         for r in result["focal_regions"]:
             print(f"  focal_region {r['id']}: {r['label']!r}  reason={r['reason']!r}")
