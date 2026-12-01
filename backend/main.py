@@ -55,12 +55,13 @@ async def storage_refused(request, exc: StorageError):
 # Content safety (December 1, 2026): importing content_guard registers the
 # text check on every save. A refused photo or text answers 422 with the
 # reason; a check that could not run answers 503 ("try again").
-from app.core.content_guard import ContentRejected  # noqa: E402
+from app.core.content_guard import ContentRejected, PhotoRemoved  # noqa: E402
 
 
 @app.exception_handler(ContentRejected)
 async def content_refused(request, exc: ContentRejected):
-    return JSONResponse(status_code=exc.status_code, content={"detail": exc.message, "code": "content"})
+    return JSONResponse(status_code=exc.status_code, content={
+        "detail": exc.message, "code": "content", "removed": isinstance(exc, PhotoRemoved)})
 
 
 @app.on_event("startup")
@@ -73,6 +74,8 @@ def warm_up() -> None:
     from sqlalchemy import text
     from app.core import storage
     threading.Thread(target=lambda: print(storage.describe()), daemon=True).start()
+    from app.core.content_guard import load_blocked
+    threading.Thread(target=load_blocked, daemon=True).start()
     from app.core.auth import warm_jwks
     from app.core.database import engine, read_engine
 

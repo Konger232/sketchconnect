@@ -68,6 +68,11 @@ class ContentRejected(Exception):
         self.message = message
 
 
+class PhotoRemoved(ContentRejected):
+    """A Capture photo refused at Done or Close: the draft sketch built on it
+    was removed (sketches/router.py, check_capture_photo)."""
+
+
 class CheckUnavailable(ContentRejected):
     """The check could not run: answered as 503, "try again"."""
     status_code = 503
@@ -101,6 +106,24 @@ def _record(kind: str, ref: str, sketcher_id, verdict=None, status=None) -> None
 # ---- photos ----
 
 _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="content-check")
+# Blocked photo names, so media.py never serves one (no database trip per
+# image). Filled from the log at startup (load_blocked) and as checks run.
+_blocked: set[str] = set()
+
+
+def is_blocked(name: str) -> bool:
+    return name in _blocked
+
+
+def load_blocked() -> None:
+    db = SessionLocal()
+    try:
+        _blocked.update(r for (r,) in db.query(ContentCheck.ref).filter(
+            ContentCheck.kind == "photo", ContentCheck.status == moderation.BLOCK))
+    except Exception as exc:
+        print(f"content check: could not load blocked photos ({type(exc).__name__})")
+    finally:
+        db.close()
 _inflight: dict = {}
 _lock = threading.Lock()
 
@@ -116,6 +139,8 @@ def _check_and_record(name: str, img, sketcher_id) -> moderation.Verdict:
         _record("photo", name, sketcher_id, status="error")
         raise
     _record("photo", name, sketcher_id, verdict)
+    if verdict.blocked:
+        _blocked.add(name)
     if verdict.status != moderation.OK:
         print(f"content check: photo {name} {verdict.status} ({verdict.category})")
     return verdict
@@ -180,6 +205,7 @@ def require_clean(db: Session, urls, sketcher_id) -> bool:
             except moderation.Unavailable:
                 raise CheckUnavailable(UNCHECKED_PHOTO)
         if status == moderation.BLOCK:
+            _blocked.add(name)
             raise ContentRejected(BLOCKED_PHOTO)
         held = held or status == moderation.HOLD
     return held

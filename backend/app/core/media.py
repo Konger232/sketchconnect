@@ -251,6 +251,9 @@ def media(name: str, e: int = 0, s: str = ""):
     """A signed-in sketcher's display copy, while the link is valid."""
     if not _valid(name) or e < time.time() or not hmac.compare_digest(s, _sig(name, e)):
         raise HTTPException(403, "This link has expired. Reload the page.")
+    from app.core.content_guard import is_blocked
+    if is_blocked(name):
+        raise HTTPException(404, "Not found")  # refused by the content check
     out = _save_copy(name, f"{_stem(name)}.display.jpg", _display_bag if name.startswith("kit_") else _display)
     return _image_response(out, max_age=int(e - time.time()), private=True)
 
@@ -260,7 +263,8 @@ def teaser(name: str):
     """For visitors: the middle of a shared final sketch, and nothing else."""
     from app.core.database import ReadSession as SessionLocal  # reads only
     from app.core.models import Sketch
-    if not _valid(name):
+    from app.core.content_guard import is_blocked
+    if not _valid(name) or is_blocked(name):
         raise HTTPException(404, "Not found")
     db = SessionLocal()
     try:

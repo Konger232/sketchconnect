@@ -388,6 +388,37 @@ def the_app_answers_422_with_the_reason():
     r = client.get("/__unchecked_test")
     assert r.status_code == 503 and r.json()["detail"] == g.UNCHECKED_PHOTO
 
+    @main.app.get("/__removed_test")
+    def _removed():
+        raise g.PhotoRemoved(g.BLOCKED_PHOTO)
+    r = client.get("/__removed_test")
+    assert r.status_code == 422 and r.json()["removed"] is True
+    assert client.get("/__refuse_test").json()["removed"] is False
+
+
+@test
+def a_blocked_photo_is_never_served():
+    from app.core import media
+    import time
+    g._blocked.add("refused.jpg")
+    e = int(time.time()) + 600
+    try:
+        media.media("refused.jpg", e, media._sig("refused.jpg", e))
+        raise AssertionError("served")
+    except media.HTTPException as exc:
+        assert exc.status_code == 404
+    finally:
+        g._blocked.discard("refused.jpg")
+
+
+@test
+def a_photo_blocked_at_done_is_remembered():
+    try:
+        g.require_clean(FakeDB({"bad.jpg": "block"}), ["/uploads/bad.jpg"], "u")
+    except g.ContentRejected:
+        pass
+    assert g.is_blocked("bad.jpg")
+
 if __name__ == "__main__":
     failed = 0
     for fn in TESTS:

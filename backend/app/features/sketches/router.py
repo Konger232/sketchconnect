@@ -1083,7 +1083,11 @@ async def delete_sketch(
     ).first()
     if sketch is None:
         raise HTTPException(404, "Sketch not found")
+    _remove_sketch(db, sketch)
+    return {"deleted": True}
 
+
+def _remove_sketch(db: Session, sketch: Sketch) -> None:
     _delete_sketch_files(sketch)
     from app.features.notes.router import delete_sketch_notes
     delete_sketch_notes(db, sketch.id)
@@ -1091,7 +1095,34 @@ async def delete_sketch(
         _delete_upload_file(u.url)
     db.delete(sketch)
     db.commit()
-    return {"deleted": True}
+
+
+def check_capture_photo(db: Session, sketch: Sketch, sketcher_id: str) -> None:
+    """Capture's Done and Close (December 1, 2026): the photo's check must
+    have passed. A refused photo is not kept: the draft built on it (there
+    is no final before Done) is removed, files and all, and Capture starts
+    again from an empty photo (PhotoRemoved). Can't check: "try again"."""
+    try:
+        content_guard.require_clean(db, [sketch.original_image_url, sketch.reference_image_url], sketcher_id)
+    except content_guard.CheckUnavailable:
+        raise
+    except content_guard.ContentRejected as exc:
+        if sketch.final_sketch_url:
+            raise
+        _remove_sketch(db, sketch)
+        raise content_guard.PhotoRemoved(exc.message)
+
+
+@router.post("/sketches/{sketch_id}/photo-check")
+async def photo_check(
+    sketch_id: str,
+    db: Session = Depends(get_db),
+    sketcher_id: str = Depends(get_current_sketcher_id),
+):
+    """Close in Capture: the same check as Done, without the read."""
+    sketch = _owned_sketch(db, sketch_id, sketcher_id)
+    await run_in_threadpool(check_capture_photo, db, sketch, sketcher_id)
+    return {"ok": True}
 
 
 def _with_likes(db: Session, rows: list, viewer_id: str | None, dicts: list[dict]) -> list[dict]:

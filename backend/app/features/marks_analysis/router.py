@@ -206,8 +206,8 @@ async def read_plan(
         raise HTTPException(409, "The plan is locked once the final sketch is in.")
     # Done: the photo's check, started when it was stored, must have passed
     # before the AI sees it (content_guard.py). Refused: Done says why.
-    await run_in_threadpool(content_guard.require_clean, db,
-                            [sketch.original_image_url, sketch.reference_image_url], sketcher_id)
+    from app.features.sketches.router import check_capture_photo
+    await run_in_threadpool(check_capture_photo, db, sketch, sketcher_id)
     if media is not None:
         _save_media(db, sketch, [m.strip() for m in media.split(",") if m.strip()])
     sketch.plan_status = "pending"

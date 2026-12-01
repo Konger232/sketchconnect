@@ -456,6 +456,24 @@ export default function Capture() {
   // then the plan read. The connection coming back does the same, without
   // the read. Closed or reloaded before then, what was kept is lost.
 
+  // A photo the content check refused, at Done or Close (December 1, 2026):
+  // the server removed the draft built on it. Capture starts again from an
+  // empty photo, with the reason beside Done.
+  function photoRemoved(err) {
+    const data = err?.response?.data
+    if (!data?.removed) return false
+    setPendingPhoto(null)
+    setSketch(null)
+    setPreview((old) => { if (old) URL.revokeObjectURL(old); return null })
+    startOver()
+    setTool('upload')
+    leaveAnywayRef.current = false
+    notifySketchesChanged()
+    if (editing) navigate('/capture', { replace: true, state: { ...routerLocation.state, backgroundLocation: behind(openId) } })
+    setError(data.detail)
+    return true
+  }
+
   // Why a save failed, for the line beside Done. err is null when the
   // details refused to save (flushAll returned false).
   function saveFailed(err) {
@@ -515,7 +533,7 @@ export default function Capture() {
       notifySketchesChanged()
       navigate(`/sketches/${sketchId}`, { replace: true })
     } catch (err) {
-      setError(saveFailed(err))
+      if (!photoRemoved(err)) setError(saveFailed(err))
     } finally {
       setReading(false)
     }
@@ -571,6 +589,11 @@ export default function Capture() {
     notifySketchesChanged()
     navigate(backgroundLocation || '/')
   }
+  // Where to go once this sketch is gone: not back to its own page, which
+  // would say "Sketch not found" (December 1, 2026); home instead.
+  function behind(id) {
+    return id && backgroundLocation?.pathname?.startsWith(`/sketches/${id}`) ? null : backgroundLocation
+  }
   // A save that fails keeps Capture open, with the error, so nothing is
   // lost without the sketcher knowing (QA CAP-05, November 27, 2026).
   // Closing again leaves anyway: on a phone with no connection, the
@@ -599,7 +622,10 @@ export default function Capture() {
         else if (id !== sketchId) return // carries on once the new sketch loads
       }
       if (!failure && !(await (locked ? flushLocked() : flushAll()))) failure = { err: null }
+      // The same photo check as Done: a refused photo is not kept.
+      if (!failure && !locked) await api.post(`/api/sketches/${sketchId}/photo-check`)
     } catch (err) {
+      if (photoRemoved(err)) { setClosing(false); return }
       failure = { err }
     } finally {
       setClosing(false)
@@ -629,7 +655,8 @@ export default function Capture() {
         return
       }
     }
-    leave()
+    notifySketchesChanged()
+    navigate(behind(sketchId) || '/')
   }
 
   // ===== RENDER =====
