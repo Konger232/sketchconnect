@@ -93,8 +93,9 @@ EVENT_RULES_RELAXED = _os.environ.get("RELAXED_EVENT_RULES", "false").strip().lo
 # --- Content safety (December 1, 2026) ---
 # OpenAI's moderation endpoint (free; app/core/moderation.py) checks the
 # photos and text sketchers save, and the feedback the AI writes. Without
-# OPENAI_API_KEY every check runs on the mock and passes, except the test
-# image and the test phrase (moderation.TEST_PHRASE), which always fail.
+# OPENAI_API_KEY nothing passes unchecked, unless DEBUG=true or
+# MODERATION_MOCK=true: then a mock passes all but the test image and the
+# test phrase (moderation.TEST_PHRASE).
 MODERATION_MODEL = "omni-moderation-latest"
 
 # Scores run 0 to 1. At or over "block", a photo can't be used and a text
