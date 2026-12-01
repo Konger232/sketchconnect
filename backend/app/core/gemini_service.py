@@ -18,6 +18,42 @@ USE_MOCK_GEMINI = os.getenv("USE_MOCK_GEMINI", "false").lower() == "true"
 # One mock file per call type: mockdata/mock_<mock_name>.json
 MOCK_DIR = Path(__file__).parent / "mockdata"
 
+# Gemini's own filters, on every call (content safety, December 1, 2026):
+# the strictest setting for harassment, hate and dangerous content; medium
+# for sexual content, so feedback on a figure drawing or a nude statue
+# still comes. Our own checks run after (feedback_guard.py).
+SAFETY_SETTINGS = [
+    {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_LOW_AND_ABOVE"},
+    {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_LOW_AND_ABOVE"},
+    {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_LOW_AND_ABOVE"},
+    {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+]
+
+
+class GeminiBlockedError(Exception):
+    """Gemini's filters stopped the answer. Callers take their usual failure
+    path (plan read: "Tap Done to try again"; critique: "Feedback isn't
+    ready")."""
+
+
+def response_text(response) -> str:
+    """The answer's text, or GeminiBlockedError when the filters stopped it
+    (the old library raises ValueError; the new one returns no text)."""
+    try:
+        text = response.text
+    except ValueError:
+        text = None
+    if not text:
+        reason = None
+        try:
+            reason = (getattr(response, "prompt_feedback", None) and response.prompt_feedback.block_reason) \
+                or response.candidates[0].finish_reason
+        except Exception:
+            pass
+        print(f"Gemini: no answer ({reason})")
+        raise GeminiBlockedError(str(reason))
+    return text
+
 
 def _configure():
     api_key = os.environ.get("GEMINI_API_KEY")
@@ -63,6 +99,7 @@ def call_gemini_json_with_raw(
             "response_mime_type": "application/json",
             "response_schema": response_schema,
         },
+        safety_settings=SAFETY_SETTINGS,
     )
     images = image if isinstance(image, list) else [image]
     images = [im for im in images if im is not None]
@@ -82,7 +119,7 @@ def call_gemini_json_with_raw(
             "Gemini API quota exceeded. Try again later."
         ) from exc 
 
-    raw_text = response.text.strip()
+    raw_text = response_text(response).strip()
 
     if DEBUG:
         print(f"[Gemini {mock_name}] raw response:\n" + raw_text)
@@ -114,6 +151,7 @@ def _generate_with_thinking(contents, response_schema: dict, level: str):
                 response_mime_type="application/json",
                 response_schema=response_schema,
                 thinking_config=types.ThinkingConfig(thinking_level=level),
+                safety_settings=SAFETY_SETTINGS,
             ),
         )
     except errors.ClientError as exc:

@@ -192,14 +192,18 @@ def delete_sketch_notes(db: Session, sketch_id: str) -> None:
 def transcribe(data: bytes, content_type: str) -> str:
     """The sketcher's words in a voice note, as text (Gemini)."""
     import google.generativeai as genai
-    from app.core.gemini_service import USE_MOCK_GEMINI, _configure
+    from app.core.gemini_service import (SAFETY_SETTINGS, USE_MOCK_GEMINI, GeminiBlockedError,
+                                         _configure, response_text)
     from config import GEMINI_MODEL
     if USE_MOCK_GEMINI:
         return "(A mock text version of the voice note.)"
     _configure()
-    model = genai.GenerativeModel(GEMINI_MODEL)
+    model = genai.GenerativeModel(GEMINI_MODEL, safety_settings=SAFETY_SETTINGS)
     response = model.generate_content([render_prompt(PROMPTS / "transcribe.md"), {"mime_type": content_type, "data": data}])
-    return (response.text or "").strip()
+    try:
+        return response_text(response).strip()
+    except GeminiBlockedError:
+        return ""  # silence, or words the filters stopped: the recording stays, no text
 
 
 def _transcribe_in_background(note_id: str) -> None:
