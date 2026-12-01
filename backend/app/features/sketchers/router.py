@@ -23,7 +23,7 @@ from app.core.models import KitItem, Profile, Sketch, SketchComment, SketchLike
 from app.features.community.router import follow_summary
 from app.features.kit.router import _to_dict as kit_item_to_dict, kit_photos, kit_with_wishes
 from app.features.paints.router import palette_paints
-from app.features.persona.router import admired_list, admired_to_dict
+from app.features.admired.router import admired_list, admired_to_dict
 from app.features.sketches.router import SHOWN_AT, _sketch_card, card_query
 from app.core.visibility import visible_filter
 

@@ -131,7 +131,7 @@ NOTE_LIMITS = {
     "self-harm/intent":       {"hold": 0.30},
     "self-harm/instructions": {"hold": 0.30},
 }
-# What the AI writes (tips, critiques, personas): stricter than notes.
+# What the AI writes (tips, critiques): stricter than notes.
 FEEDBACK_LIMITS = {
     "sexual":                 {"block": 0.30},
     "sexual/minors":          {"block": 0.05},

@@ -68,7 +68,7 @@ def call_gemini_json_with_raw(
     images = [im for im in images if im is not None]
     contents = [prompt, *images]
 
-    # Every call type (scene analysis, persona, critique)
+    # Every call type (plan read, critique, kit reading)
     # funnels through here. With DEBUG=true in .env, the whole request and
     # response print in the uvicorn terminal (config.DEBUG).
     if DEBUG:
@@ -166,7 +166,7 @@ def call_gemini_json(
     mock_name: str = "plan_read",
 ) -> dict:
     """Existing public shape — parsed dict only. Unchanged for every
-    caller that doesn't need the raw text (Persona, Critique)."""
+    caller that doesn't need the raw text (Critique, kit reading)."""
     parsed, _raw_text = call_gemini_json_with_raw(prompt, response_schema, image, mock_name)
     return parsed
 

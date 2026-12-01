@@ -158,6 +158,18 @@ the rest.
    Cloud Run log at startup as `schema check: ok` or `SCHEMA CHECK: the
    database is missing …`.
 
+**The content-safety release (branch `content-safety`, December 2026).**
+It needs SQL before and after the deploy, in this order:
+
+1. Before: run the `content_checks` SQL and **Step A** of "Admired sketchers
+   without personas" (both at the end of `backend/db/schema.sql`). Step A
+   copies the admired names to the new `admired_sketchers` table; the live
+   server keeps working on the old one.
+2. Deploy, and add the OpenAI key (below).
+3. After it is live: run **Step B**. It copies any name added in between,
+   then drops `personas` and `sketches.persona_id`. Running Step B before
+   the deploy would break the live server's admired list.
+
 **The OpenAI key (content safety).** The photo and text checks use OpenAI's
 moderation endpoint, which is free. Without the key every check passes (the
 mock), so the service must have it before the content-safety code goes live.

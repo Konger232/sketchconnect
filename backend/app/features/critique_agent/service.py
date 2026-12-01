@@ -19,13 +19,12 @@ features/critique_agent/router.py.
 import json
 import math
 from pathlib import Path
-from types import SimpleNamespace
 
 from PIL import Image
 from sqlalchemy.orm import Session
 
 from app.core import debug
-from app.core.models import Sketch, Persona, CritiqueResponse, SketchNote, SketchUpload
+from app.core.models import AdmiredSketcher, Sketch, CritiqueResponse, SketchNote, SketchUpload
 from app.core.prompt_loader import render_prompt
 from app.core.composite import (
     describe_focal_points,
@@ -126,29 +125,13 @@ def clean_trace(raw: dict | None) -> dict:
 
 
 
-# Last resort when there's no persona and the default can't be generated
-# either: a plain, encouraging coach, so feedback still arrives.
-# A plain object, not a Persona row, so it can never be saved by accident.
-# One coach voice for every sketcher (design doc, item 39). The admired
-# sketchers shape what the coach notices, as the sketcher's taste; the coach
-# never writes as them. The old per-artist and per-style personas are no
-# longer used for feedback.
-COACH = SimpleNamespace(
-    persona_source="system_default",
-    persona_label="SketchConnect coach",
-    voice="Warm and practical. Speaks like a fellow sketcher looking over your shoulder.",
-    priorities=["composition", "proportion", "value", "line confidence"],
-    tone="Encouraging. Names what worked before one or two things to try next.",
-)
-
-
 def admired_taste_text(db: Session, sketch: Sketch) -> str:
-    """The sketchers this sketcher admires, as their taste (item 39)."""
-    names = [
-        n for (n,) in db.query(Persona.admired_artist_name)
-        .filter(Persona.sketcher_id == sketch.sketcher_id, Persona.admired_artist_name.isnot(None))
-        .all() if n
-    ]
+    """The sketchers this sketcher admires, as their taste (item 39). One
+    coach voice for every sketcher; it never writes as them (the per-artist
+    personas were removed on December 1, 2026)."""
+    names = [n for (n,) in db.query(AdmiredSketcher.name)
+             .filter(AdmiredSketcher.sketcher_id == sketch.sketcher_id)
+             .order_by(AdmiredSketcher.created_at).all() if n]
     return ", ".join(names) if names else "none listed"
 
 
@@ -297,8 +280,6 @@ def voice_notes_text(db: Session, sketch: Sketch) -> str:
 
 def run_critique(db: Session, sketch: Sketch) -> None:
     """Build the journey from the database, call Gemini, store the result."""
-    persona = COACH
-
     session_choices = json.dumps(sketch.session_choices or [])
     latest = (
         db.query(CritiqueResponse)
@@ -351,10 +332,6 @@ def run_critique(db: Session, sketch: Sketch) -> None:
     debug.print_marks("critique", sketch.id, sketch.marks, (sketch.cached_scene_analysis or {}).get("frame_aspect", 1.0))
     prompt = render_prompt(
         PROMPTS / "critique_agent.md",
-        persona_label=persona.persona_label,
-        persona_voice=persona.voice,
-        persona_tone=persona.tone,
-        persona_priorities=", ".join(persona.priorities),
         admired_taste=admired_taste_text(db, sketch),
         scene_type=sketch.scene_type or "unknown",
         style=sketch.style or "unspecified",

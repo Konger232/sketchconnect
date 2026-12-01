@@ -746,3 +746,42 @@ create table if not exists content_checks (
 create unique index if not exists content_checks_photo on content_checks (ref) where kind = 'photo';
 create index if not exists content_checks_flagged on content_checks (created_at) where status in ('hold', 'block');
 alter table content_checks enable row level security;
+
+-- Admired sketchers without personas (December 1, 2026). The coach never
+-- writes as anyone: the per-artist voices are gone, the names stay.
+-- TWO STEPS, around the deploy (DEPLOY.md, "Every deploy after that").
+
+-- Step A, BEFORE deploying: the new table, with every name copied over.
+-- The running server still uses personas; nothing breaks. Safe to run again.
+create table if not exists admired_sketchers (
+  id uuid primary key default gen_random_uuid(),
+  sketcher_id uuid not null,
+  name text not null,
+  link text,
+  location text,
+  created_at timestamp default now()
+);
+create index if not exists admired_sketchers_sketcher on admired_sketchers (sketcher_id);
+alter table admired_sketchers enable row level security;
+drop policy if exists "own admired" on admired_sketchers;
+create policy "own admired" on admired_sketchers for all using (auth.uid() = sketcher_id);
+insert into admired_sketchers (id, sketcher_id, name, link, location, created_at)
+select id, sketcher_id, admired_artist_name, admired_link, admired_location, coalesce(updated_at, now())
+from personas
+where style is null and admired_artist_name is not null
+on conflict (id) do nothing;
+
+-- Step B, AFTER the deploy is live: copy any name added in between, then
+-- remove the personas. Safe to run again.
+do $$
+begin
+  if to_regclass('public.personas') is not null then
+    insert into admired_sketchers (id, sketcher_id, name, link, location, created_at)
+    select id, sketcher_id, admired_artist_name, admired_link, admired_location, coalesce(updated_at, now())
+    from personas
+    where style is null and admired_artist_name is not null
+    on conflict (id) do nothing;
+  end if;
+end $$;
+alter table sketches drop column if exists persona_id;
+drop table if exists personas;

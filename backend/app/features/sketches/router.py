@@ -33,7 +33,7 @@ from geoalchemy2.functions import ST_Distance, ST_DWithin
 
 from app.core.database import get_db
 from app.core.auth import get_current_sketcher_id, get_optional_sketcher_id
-from app.core.models import Sketch, CritiqueResponse, Persona, Profile, SketchComment, SketchLike, SketchUpload
+from app.core.models import Sketch, CritiqueResponse, Profile, SketchComment, SketchLike, SketchUpload
 from app.core.debug import DEBUG_DIR
 from app.features.sketches.schemas import (
     AdoptMarkRequest, MarkSelectionRequest, SketchUpdateRequest, SketcherFocalPointInput,
@@ -982,7 +982,6 @@ async def upload_final_sketch(
     sketch_id: str,
     background_tasks: BackgroundTasks,
     image: UploadFile = File(...),
-    persona_id: Optional[str] = Form(None),
     style: Optional[str] = Form(None),
     db: Session = Depends(get_db),
     sketcher_id: str = Depends(get_current_sketcher_id),
@@ -996,7 +995,7 @@ async def upload_final_sketch(
             rules.validate_style(style)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
-    data = await add_upload(sketch_id, background_tasks, image, True, persona_id, db, sketcher_id)
+    data = await add_upload(sketch_id, background_tasks, image, True, db, sketcher_id)
     if style:
         sketch = db.query(Sketch).filter(Sketch.id == sketch_id).first()
         sketch.style = style
@@ -1860,20 +1859,6 @@ async def get_sketch(
         from app.features.marks_analysis.service import focal_list
         data["focal_suggestions"] = focal_list(sketch, sketch.cached_scene_analysis)
     data["uploads"] = uploads_to_list(sketch, _uploads(db, sketch.id))
-    data["persona_id"] = sketch.persona_id
-    # The voice Upload sketch starts on: this sketch's, else the one behind
-    # the sketcher's latest feedback (None is "Your coach").
-    if sketch.final_sketch_url:
-        data["voice_default"] = sketch.persona_id
-    else:
-        last = (
-            db.query(Sketch.persona_id)
-            .join(CritiqueResponse, CritiqueResponse.sketch_id == Sketch.id)
-            .filter(Sketch.sketcher_id == sketch.sketcher_id)
-            .order_by(CritiqueResponse.created_at.desc())
-            .first()
-        )
-        data["voice_default"] = last[0] if last else None
     data["is_owner"] = True
     data["place"] = _place_of(db, sketch, sketcher_id)
     return attach_events(db, [data])[0]
@@ -1985,21 +1970,11 @@ def upload_counts(db: Session, sketch_ids: list[str]) -> dict:
     )
 
 
-def _check_persona(db: Session, persona_id: Optional[str], sketcher_id: str) -> None:
-    if not persona_id:
-        return
-    if not _is_uuid(persona_id) or db.query(Persona).filter(
-        Persona.id == persona_id, Persona.sketcher_id == sketcher_id
-    ).first() is None:
-        raise HTTPException(400, "That voice isn't on your admired sketchers list")
-
-
-def _make_final(db: Session, sketch: Sketch, upload: SketchUpload, persona_id: Optional[str], background_tasks: BackgroundTasks) -> None:
+def _make_final(db: Session, sketch: Sketch, upload: SketchUpload, background_tasks: BackgroundTasks) -> None:
     """Share the sketch with this upload as its final, and run the critique."""
     sketch.final_sketch_url = upload.url
     sketch.final_at = upload.created_at  # the date it shows from now on
     sketch.final_sketch_provided = True
-    sketch.persona_id = persona_id or None
     # A held photo (a statue, a suggestive photo): the sketch starts private.
     # The sketcher can share it later (content_guard.py).
     if content_guard.sketch_held(db, sketch):
@@ -2022,7 +1997,6 @@ async def add_upload(
     background_tasks: BackgroundTasks,
     image: UploadFile = File(...),
     final: bool = Form(False),
-    persona_id: Optional[str] = Form(None),
     db: Session = Depends(get_db),
     sketcher_id: str = Depends(get_current_sketcher_id),
 ):
@@ -2033,7 +2007,6 @@ async def add_upload(
     if len(rows) >= MAX_SKETCH_UPLOADS:
         raise HTTPException(400, f"A sketch holds up to {MAX_SKETCH_UPLOADS} uploads. Delete one first.")
     if final:
-        _check_persona(db, persona_id, sketcher_id)
         if sketch.critique_status == "pending":
             raise HTTPException(409, "Feedback is still being prepared for the last final sketch")
 
@@ -2054,7 +2027,7 @@ async def add_upload(
     db.add(upload)
     db.commit()
     if final:
-        _make_final(db, sketch, upload, persona_id, background_tasks)
+        _make_final(db, sketch, upload, background_tasks)
     return _uploads_response(db, sketch)
 
 
@@ -2064,7 +2037,6 @@ async def add_uploads(
     background_tasks: BackgroundTasks,
     images: list[UploadFile] = File(...),
     final_index: Optional[int] = Form(None),
-    persona_id: Optional[str] = Form(None),
     db: Session = Depends(get_db),
     sketcher_id: str = Depends(get_current_sketcher_id),
 ):
@@ -2083,7 +2055,6 @@ async def add_uploads(
     if final_index is not None:
         if not 0 <= final_index < len(images):
             raise HTTPException(400, "The final photo is not in this set.")
-        _check_persona(db, persona_id, sketcher_id)
         if sketch.critique_status == "pending":
             raise HTTPException(409, "Feedback is still being prepared for the last final sketch")
 
@@ -2117,19 +2088,14 @@ async def add_uploads(
         await run_in_threadpool(content_guard.remember, url, verdicts[n], sketcher_id)
     db.commit()
     if final_index is not None:
-        _make_final(db, sketch, added[final_index], persona_id, background_tasks)
+        _make_final(db, sketch, added[final_index], background_tasks)
     return _uploads_response(db, sketch)
-
-
-class MakeFinalRequest(BaseModel):
-    persona_id: Optional[str] = None
 
 
 @router.post("/sketches/{sketch_id}/uploads/{upload_id}/final")
 async def make_final(
     sketch_id: str,
     upload_id: str,
-    body: MakeFinalRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     sketcher_id: str = Depends(get_current_sketcher_id),
@@ -2139,10 +2105,9 @@ async def make_final(
     upload = db.query(SketchUpload).filter(SketchUpload.id == upload_id, SketchUpload.sketch_id == sketch_id).first() if _is_uuid(upload_id) else None
     if upload is None:
         raise HTTPException(404, "Upload not found")
-    _check_persona(db, body.persona_id, sketcher_id)
     if sketch.critique_status == "pending":
         raise HTTPException(409, "Feedback is still being prepared for the last final sketch")
-    _make_final(db, sketch, upload, body.persona_id, background_tasks)
+    _make_final(db, sketch, upload, background_tasks)
     return _uploads_response(db, sketch)
 
 

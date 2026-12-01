@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.core import moderation, storage
 from app.core.database import SessionLocal
-from app.core.models import (ContentCheck, Event, EventComment, KitItem, Persona,
+from app.core.models import (AdmiredSketcher, ContentCheck, Event, EventComment, KitItem,
                              Profile, Sketch, SketchComment, SketchNote, Spot)
 
 logger = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ WATCHED = {
     Sketch: ("title", "field_notes"),
     SketchNote: ("transcript",),
     KitItem: ("label", "note"),
-    Persona: ("admired_artist_name",),
+    AdmiredSketcher: ("name",),
     Profile: ("display_name", "username", "bio"),
     SketchComment: ("body",),
     EventComment: ("body",),

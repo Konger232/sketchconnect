@@ -103,10 +103,6 @@ class Sketch(Base):
     # Guided-question answers, one {prompt, response} per pick, appended
     # by POST /api/sketches/{id}/session-choices. Read by the critique call.
     session_choices = Column(JSON, nullable=True)
-    # Whose voice gives this sketch's feedback: one of the sketcher's
-    # admired sketchers (design doc, item 36), picked with the final
-    # sketch. Null falls back to the style's persona, then a default coach.
-    persona_id = Column(UUID(as_uuid=False), ForeignKey("personas.id", ondelete="SET NULL"), nullable=True)
     # Closest paints, as pigment codes (design doc, item 28): `scene` from
     # the reference photo, `sketch` from the final sketch. The sketcher can
     # correct the sketch's list by hand on the sketch page.
@@ -140,38 +136,23 @@ class Sketch(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
-class Persona(Base):
-    """
-    A critique persona, made once and reused (design doc, "Persona
-    generation and caching"). Since October 17, 2026 (item 36), one per
-    admired sketcher on the sketcher's list, with `style` null. Rows with a
-    style are the older one-per-style personas and the style defaults,
-    kept so older sketches still get their voice.
-    """
-    __tablename__ = "personas"
+class AdmiredSketcher(Base):
+    """A name on the sketcher's admired list (design doc, items 36 and 39):
+    the coach reads the list as their taste and never writes as them. Was
+    the `personas` table until December 1, 2026."""
+    __tablename__ = "admired_sketchers"
 
     id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
     sketcher_id = Column(UUID(as_uuid=False), nullable=False, index=True)
-    style = Column(String, nullable=True)
-
-    admired_artist_name = Column(String, nullable=True)
-    persona_source = Column(String, nullable=False)  # sketcher_provided | system_default
-    persona_label = Column(String, nullable=False)
-    # For a name on the admired list: a link to their page and where they
-    # sketch, shown on the sketcher page (item 36).
-    admired_link = Column(String, nullable=True)
-    admired_location = Column(String, nullable=True)
-    voice = Column(String, nullable=False)
-    priorities = Column(JSON, nullable=False, default=list)
-    tone = Column(String, nullable=False)
-
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
+    name = Column(String, nullable=False)
+    link = Column(String, nullable=True)        # their page
+    location = Column(String, nullable=True)    # where they sketch
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 class CritiqueResponse(Base):
     """
     One row per Critique Agent call (design doc: "Each call's response is
-    stored as its own row"). `decision_trace` stays persona-free JSON so
+    stored as its own row"). `decision_trace` stays voice-free JSON so
     longitudinal tracking doesn't drift with tone tuning.
     """
     __tablename__ = "critique_responses"

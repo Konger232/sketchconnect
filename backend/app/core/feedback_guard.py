@@ -1,6 +1,6 @@
 """
 Content safety for what the AI writes (December 1, 2026; Codex review):
-the plan read's tips and wording, the critique, and personas. One place,
+the plan read's tips and wording, and the critique. One place,
 three layers, for every piece of text the sketcher will read:
 
   1. structure: done before this, in each feature's clean() (tip length,
@@ -13,8 +13,8 @@ three layers, for every piece of text the sketcher will read:
 
 One moderation call per answer: every piece is sent together and judged on
 its own. The plan read keeps what passes (a failing tip is dropped, and its
-"you could:" lead-in with it when none is left). The critique and personas
-are all or nothing: any failing piece raises FeedbackRejected, and the
+"you could:" lead-in with it when none is left). The critique is all or
+nothing: any failing piece raises FeedbackRejected, and the
 existing failure path takes over ("Feedback isn't ready. You can try
 again."). When the check can't run, the answer is not shown either.
 """
@@ -71,7 +71,7 @@ def verdicts(texts: list[str]) -> list[str | None]:
 
 
 def require_all(texts: list[str], what: str) -> None:
-    """All or nothing (the critique, a persona)."""
+    """All or nothing (the critique)."""
     texts = [t for t in texts if isinstance(t, str) and t.strip()]
     failed = [r for r in verdicts(texts) if r]
     if failed:

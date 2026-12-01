@@ -55,7 +55,7 @@ NOW = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)  # naive UT
 
 
 # ---------------------------------------------------------------------------
-# The sketchers. Four are the design doc personas; Lena is the professional
+# The sketchers. Four are the design doc's user profiles; Lena is the professional
 # sketcher and Sam is a new member with nothing yet (empty states).
 # ---------------------------------------------------------------------------
 
@@ -71,9 +71,7 @@ SKETCHERS = [
         "color": (52, 106, 140),
         "favorite_paints": ["pb29", "pbr7-burnt-sienna", "py97", "pr108", "pg7", "paynes-gray"],
         "admired": [
-            {"name": "Liz Steel", "location": "Sydney", "link": "https://www.lizsteel.com",
-             "voice": "Warm and practical. Talks about tea, edges and capturing the moment fast.",
-             "priorities": ["simple shapes first", "line and wash", "enjoy the process"], "tone": "encouraging"},
+            {"name": "Liz Steel", "location": "Sydney", "link": "https://www.lizsteel.com"},
         ],
         "kit": [
             ("line", "Sakura Pigma Micron 03", {"size": "0.35 mm", "waterproof": True, "note": "the everyday line"}, [], None, None, True),
@@ -86,18 +84,18 @@ SKETCHERS = [
         "sketches": [
             {"key": "marcus_chinatown", "title": "Chinatown shophouses", "kind": "street", "scene": "architectural",
              "at": (1.2834, 103.8443), "label": "Chinatown, Singapore", "days": 3, "stage": "complete", "progress": 2,
-             "media": ["fineliner", "watercolor"], "values": 5, "mask": "triad", "critique": True, "persona": "Liz Steel",
+             "media": ["fineliner", "watercolor"], "values": 5, "mask": "triad", "critique": True,
              "notes": "Late afternoon. Five-foot way in shade, upper floors in full sun.",
              "principles": [("rhythm", "strong", ["shape", "line"], "To set a beat with the repeated windows along the row, you could:"),
                             ("emphasis", "moderate", ["value"], "To pull the eye to the middle shop with the dark doorway, you could:")]},
             {"key": "marcus_marina", "title": "Marina Bay from the bridge", "kind": "waterfront", "scene": "open_landscape",
              "at": (1.2868, 103.8545), "label": "Marina Bay, Singapore", "days": 40, "stage": "complete", "progress": 0,
-             "media": ["fineliner", "watercolor"], "values": 3, "mask": None, "critique": True, "persona": None,
+             "media": ["fineliner", "watercolor"], "values": 3, "mask": None, "critique": True,
              "notes": "Windy. Kept the sky loose.",
              "principles": [("balance", "strong", ["shape", "space"], "To balance the skyline on the right against the open water on the left, you could:")]},
             {"key": "marcus_hawker", "title": "Hawker centre lunch", "kind": "crowd", "scene": "figure",
              "at": (1.2806, 103.8504), "label": "Lau Pa Sat, Singapore", "days": 1, "stage": "sketching", "progress": 0,
-             "media": ["fineliner"], "values": None, "mask": None, "critique": False, "persona": None,
+             "media": ["fineliner"], "values": None, "mask": None, "critique": False,
              "notes": None,
              "principles": [("movement", "strong", ["line"], "To lead the eye along the queue from the front to the stall, you could:")]},
         ],
@@ -111,11 +109,8 @@ SKETCHERS = [
         "color": (120, 72, 48),
         "favorite_paints": ["pb29", "pbr7-raw-sienna", "pr255", "pg7", "neutral-tint"],
         "admired": [
-            {"name": "Ian Fennelly", "location": "Sydney", "link": "https://www.ianfennelly.com",
-             "voice": "Direct and confident. Talks about bold shapes, values and editing the scene.",
-             "priorities": ["big value shapes", "edit what you see", "commit to the line"], "tone": "direct"},
-            {"name": "Paul Wang", "location": "Singapore", "link": None,
-             "voice": "", "priorities": [], "tone": ""},  # voice not built yet: tests the "not ready" state
+            {"name": "Ian Fennelly", "location": "Sydney", "link": "https://www.ianfennelly.com"},
+            {"name": "Paul Wang", "location": "Singapore", "link": None},
         ],
         "kit": [
             ("line", "Staedtler Mars Lumograph 2B", {"note": "for the first layout"}, [], None, None, True),
@@ -128,18 +123,18 @@ SKETCHERS = [
         "sketches": [
             {"key": "david_kenreimon", "title": "Kenreimon Gate, Kyoto Imperial Palace", "kind": "temple", "scene": "architectural",
              "at": KYOTO_PALACE, "label": "Kyoto Imperial Palace, Kyoto", "days": 6, "stage": "complete", "progress": 1,
-             "media": ["pencil", "fountain_pen", "watercolor"], "values": 5, "mask": "complementary", "critique": True, "persona": "Ian Fennelly",
+             "media": ["pencil", "fountain_pen", "watercolor"], "values": 5, "mask": "complementary", "critique": True,
              "notes": "Sketch walk with the Saturday group. Gravel glare everywhere.",
              "principles": [("balance", "strong", ["shape"], "To set the gate square in the frame, balanced on both sides, you could:"),
                             ("emphasis", "strong", ["value", "color"], "To hold the eye with the dark roof against the pale sky, you could:")]},
             {"key": "david_gion", "title": "Gion evening lanterns", "kind": "street", "scene": "architectural",
              "at": (35.0037, 135.7788), "label": "Gion, Kyoto", "days": 120, "stage": "complete", "progress": 0,
-             "media": ["fountain_pen", "watercolor"], "values": 3, "mask": None, "critique": False, "persona": None,
+             "media": ["fountain_pen", "watercolor"], "values": 3, "mask": None, "critique": False,
              "notes": "Warm lanterns, cool street.",
              "principles": [("unity", "moderate", ["color"], "To tie the street together with two dominant colors, you could:")]},
             {"key": "david_path", "title": "Philosopher's Path in autumn", "kind": "landscape", "scene": "open_landscape",
              "at": (35.0222, 135.7944), "label": "Philosopher's Path, Kyoto", "days": 2, "stage": "progress", "progress": 1,
-             "media": ["pencil", "watercolor"], "values": None, "mask": None, "critique": False, "persona": None,
+             "media": ["pencil", "watercolor"], "values": None, "mask": None, "critique": False,
              "notes": "Came back for the color the next day.",
              "principles": [("movement", "strong", ["line"], "To curve the eye along the path into the trees, you could:")]},
         ],
@@ -153,9 +148,7 @@ SKETCHERS = [
         "color": (176, 58, 90),
         "favorite_paints": ["pb35", "pr83", "py43", "pv23", "pw6"],
         "admired": [
-            {"name": "Marc Taro Holmes", "location": "Montreal", "link": None,
-             "voice": "Lively and observant. Talks about gesture, people in a scene and a fast first pass.",
-             "priorities": ["gesture over detail", "people give scale", "three-pass method"], "tone": "lively"},
+            {"name": "Marc Taro Holmes", "location": "Montreal", "link": None},
         ],
         "kit": [
             ("line", "Pentel brush pen", {"waterproof": True}, [], None, None, True),
@@ -166,18 +159,18 @@ SKETCHERS = [
         "sketches": [
             {"key": "priya_palace_wall", "title": "Imperial Palace garden wall", "kind": "temple", "scene": "architectural",
              "at": (35.0262, 135.7632), "label": "Kyoto Imperial Palace, Kyoto", "days": 9, "stage": "complete", "progress": 9,
-             "media": ["markers", "gouache"], "values": 7, "mask": "analogous", "critique": True, "persona": "Marc Taro Holmes",
+             "media": ["markers", "gouache"], "values": 7, "mask": "analogous", "critique": True,
              "notes": "Ten pages, three sittings. Same place David sketched last week.",
              "principles": [("pattern", "strong", ["texture", "line"], "To repeat the roof tiles across the wall, you could:"),
                             ("variety", "moderate", ["color"], "To set a pop of red against the grey wall, you could:")]},
             {"key": "priya_watarun", "title": "Wat Arun at dusk", "kind": "temple", "scene": "architectural",
              "at": (13.7437, 100.4889), "label": "Wat Arun, Bangkok", "days": 15, "stage": "complete", "progress": 3,
-             "media": ["fineliner", "gouache"], "values": 5, "mask": "triad", "critique": False, "persona": None,
+             "media": ["fineliner", "gouache"], "values": 5, "mask": "triad", "critique": False,
              "notes": "From the ferry pier. Lights came on halfway through.",
              "principles": [("emphasis", "strong", ["value"], "To make the pale spire stand out against the dusk sky, you could:")]},
             {"key": "priya_chatuchak", "title": "Chatuchak market crowd", "kind": "crowd", "scene": "figure",
              "at": (13.7999, 100.5502), "label": "Chatuchak, Bangkok", "days": 0, "stage": "progress", "progress": 10,
-             "media": ["markers"], "values": None, "mask": None, "critique": False, "persona": None,
+             "media": ["markers"], "values": None, "mask": None, "critique": False,
              "notes": "At the 10-page cap on purpose: the upload button should refuse an 11th.",
              "principles": [("movement", "strong", ["line"], "To carry the eye across with the people walking left, you could:")]},
         ],
@@ -198,12 +191,12 @@ SKETCHERS = [
         "sketches": [
             {"key": "dana_pastries", "title": "Sunday pastries", "kind": "still_life", "scene": "still_life_organic",
              "at": None, "label": None, "days": 12, "stage": "complete", "progress": 0,
-             "media": ["fountain_pen", "watercolor"], "values": 3, "mask": None, "critique": True, "persona": None,
+             "media": ["fountain_pen", "watercolor"], "values": 3, "mask": None, "critique": True,
              "notes": "From a photo. No location: should not show on the map.",
              "principles": [("unity", "strong", ["color"], "To tie the plate together with warm browns, you could:")]},
             {"key": "dana_teapot", "title": "Grandma's teapot", "kind": "still_life", "scene": "still_life_organic",
              "at": None, "label": None, "days": 30, "stage": "complete", "progress": 1,
-             "media": ["fountain_pen"], "values": None, "mask": None, "critique": False, "persona": None,
+             "media": ["fountain_pen"], "values": None, "mask": None, "critique": False,
              "notes": None,
              "principles": [("proportion", "moderate", ["shape"], "To weigh the spout and the handle against the round body, you could:")]},
         ],
@@ -218,12 +211,8 @@ SKETCHERS = [
         "color": (196, 120, 40),
         "favorite_paints": ["pb29", "pb15-3", "py150", "pbr7-burnt-sienna", "pv19", "pg7", "pbk6"],
         "admired": [
-            {"name": "Ian Fennelly", "location": "Sydney", "link": "https://www.ianfennelly.com",
-             "voice": "Direct and confident. Talks about bold shapes, values and editing the scene.",
-             "priorities": ["big value shapes", "edit what you see"], "tone": "direct"},
-            {"name": "Liz Steel", "location": "Sydney", "link": "https://www.lizsteel.com",
-             "voice": "Warm and practical. Talks about edges and capturing the moment fast.",
-             "priorities": ["simple shapes first", "line and wash"], "tone": "encouraging"},
+            {"name": "Ian Fennelly", "location": "Sydney", "link": "https://www.ianfennelly.com"},
+            {"name": "Liz Steel", "location": "Sydney", "link": "https://www.lizsteel.com"},
         ],
         "kit_photo": True,
         "kit": [
@@ -242,37 +231,37 @@ SKETCHERS = [
         "sketches": [
             {"key": "lena_tram", "title": "Tram 28 on Rua da Conceicao", "kind": "street", "scene": "mixed",
              "at": (38.7101, -9.1370), "label": "Baixa, Lisbon", "days": 5, "stage": "complete", "progress": 2,
-             "media": ["fineliner", "watercolor"], "values": 5, "mask": "triad", "critique": True, "persona": "Ian Fennelly",
+             "media": ["fineliner", "watercolor"], "values": 5, "mask": "triad", "critique": True,
              "notes": "Commission study.",
              "principles": [("emphasis", "strong", ["color"], "To make the yellow tram stand out against the cool shadows, you could:")]},
             {"key": "lena_alfama", "title": "Alfama rooftops", "kind": "street", "scene": "architectural",
              "at": (38.7114, -9.1300), "label": "Alfama, Lisbon", "days": 21, "stage": "complete", "progress": 0,
-             "media": ["fineliner", "watercolor"], "values": 3, "mask": None, "critique": False, "persona": None,
+             "media": ["fineliner", "watercolor"], "values": 3, "mask": None, "critique": False,
              "notes": None,
              "principles": [("rhythm", "strong", ["shape"], "To step the roofs down the hill in a steady beat, you could:")]},
             {"key": "lena_belem", "title": "Torre de Belém", "kind": "temple", "scene": "architectural",
              "at": (38.6916, -9.2160), "label": "Belém, Lisbon", "days": 60, "stage": "complete", "progress": 1,
-             "media": ["fineliner", "watercolor", "gouache"], "values": 5, "mask": "complementary", "critique": False, "persona": None,
+             "media": ["fineliner", "watercolor", "gouache"], "values": 5, "mask": "complementary", "critique": False,
              "notes": "Accented title on purpose: search 'Belem' and 'Belém'.",
              "principles": [("balance", "moderate", ["shape"], "To set the tower off-centre against the open sky, you could:")]},
             {"key": "lena_kyoto", "title": "Palace south wall", "kind": "temple", "scene": "architectural",
              "at": (35.0216, 135.7621), "label": "Kyoto Imperial Palace, Kyoto", "days": 200, "stage": "complete", "progress": 0,
-             "media": ["fineliner", "watercolor"], "values": None, "mask": None, "critique": False, "persona": None,
+             "media": ["fineliner", "watercolor"], "values": None, "mask": None, "critique": False,
              "notes": "About 420 m south of Kenreimon: outside the 300 m 'near here' radius.",
              "principles": [("unity", "moderate", ["color"], "To tie the wall and the sky together, you could:")]},
             {"key": "lena_porto", "title": "Ribeira riverfront", "kind": "waterfront", "scene": "open_landscape",
              "at": (41.1405, -8.6110), "label": "Ribeira, Porto", "days": 90, "stage": "complete", "progress": 0,
-             "media": ["fineliner", "watercolor"], "values": 5, "mask": None, "critique": False, "persona": None,
+             "media": ["fineliner", "watercolor"], "values": 5, "mask": None, "critique": False,
              "notes": None,
              "principles": [("rhythm", "strong", ["shape"], "To repeat the facades along the river, you could:")]},
             {"key": "lena_sintra", "title": "Pena Palace hill", "kind": "landscape", "scene": "open_landscape",
              "at": (38.7876, -9.3906), "label": "Sintra, Portugal", "days": 150, "stage": "complete", "progress": 0,
-             "media": ["watercolor"], "values": None, "mask": None, "critique": False, "persona": None,
+             "media": ["watercolor"], "values": None, "mask": None, "critique": False,
              "notes": None,
              "principles": [("movement", "moderate", ["line"], "To wind the eye up the road to the palace, you could:")]},
             {"key": "lena_draft", "title": "Cais do Sodre market", "kind": "crowd", "scene": "figure",
              "at": (38.7068, -9.1459), "label": "Cais do Sodre, Lisbon", "days": 1, "stage": "sketching", "progress": 0,
-             "media": ["fineliner"], "values": None, "mask": None, "critique": False, "persona": None,
+             "media": ["fineliner"], "values": None, "mask": None, "critique": False,
              "notes": "Draft: must not show to anyone but Lena, even though it is in her featured list.",
              "principles": [("movement", "strong", ["line"], "To lead the eye in along the stalls, you could:")]},
         ],
@@ -725,16 +714,15 @@ def cached_analysis(sk: dict, marks: list[dict]) -> dict:
     }
 
 
-def critique_row(sk: dict, persona_label: str | None) -> dict:
+def critique_row(sk: dict) -> dict:
     p = sk["principles"][0][0]
-    voice = f" ({persona_label})" if persona_label else ""
     return {
         "decision_trace": {
             "habits": [{"observation": "Kept the focal spot from the plan to the final sketch.", "principle": p, "evidence": "intended"},
                        {"observation": "Blocked in the big shapes before detail.", "principle": "proportion", "evidence": "instinct"}],
             "opportunities": [{"observation": "Try a 3-value study before the first wash.", "principle": "emphasis", "evidence": "stages"}],
         },
-        "critique": f"[SEED]{voice} Your plan held up. The {p} you aimed for shows in the final sketch. "
+        "critique": f"[SEED] Your plan held up. The {p} you aimed for shows in the final sketch. "
                     "What would change with one more dark near the focal spot?",
         "prior_review_summary": "First review for this sketch.",
     }
@@ -805,7 +793,7 @@ def build(dry_run: bool, me: str | None):
         ids = {s["username"]: create_login(client, f"{s['username']}@{SEED_DOMAIN}", s["name"], password) for s in SKETCHERS}
 
     from app.core.models import (CritiqueResponse, Event, EventComment, EventInstructor, EventInterest, Follow,
-                                 KitItem, Paint, PaletteItem, Persona, Profile, Sketch, SketchComment, SketchLike,
+                                 KitItem, Paint, PaletteItem, AdmiredSketcher, Profile, Sketch, SketchComment, SketchLike,
                                  SketchTag, SketchUpload, Spot, SpotPhoto)
     rows, sketch_ids, counts = [], {}, {}
     sketch_rows, profiles = {}, {}
@@ -824,14 +812,9 @@ def build(dry_run: bool, me: str | None):
                           favorite_paints=s["favorite_paints"] or None, created_at=NOW - timedelta(days=240))
         add(profile)
 
-        personas = {}
         for a in s["admired"]:
-            p = Persona(sketcher_id=uid, style=None, admired_artist_name=a["name"], persona_source="sketcher_provided",
-                        persona_label=f"{a['name']} (admired)", admired_link=a["link"], admired_location=a["location"],
-                        voice=a["voice"], priorities=a["priorities"], tone=a["tone"] or "")
-            p.id = str(uuid.uuid4())
-            personas[a["name"]] = p
-            add(p)
+            add(AdmiredSketcher(id=str(uuid.uuid4()), sketcher_id=uid, name=a["name"], link=a["link"],
+                                location=a["location"], created_at=NOW - timedelta(days=200)))
 
         # The bag (item 44): paints with a pigment code are My paint
         # collection, not tools; the rest map to the fixed categories, with a
@@ -894,9 +877,6 @@ def build(dry_run: bool, me: str | None):
             if sk["at"]:
                 sketch.location = WKTElement(f"POINT({sk['at'][1]} {sk['at'][0]})", srid=4326)
                 sketch.location_label = sk["label"]
-            persona = personas.get(sk["persona"]) if sk["persona"] else None
-            if persona:
-                sketch.persona_id = persona.id
             if sk["stage"] == "complete":
                 sketch.final_sketch_url = images["pages"][-1]
                 sketch.final_sketch_provided = True
@@ -911,7 +891,7 @@ def build(dry_run: bool, me: str | None):
             if sketch.final_sketch_url:
                 sketch.final_at = created + timedelta(hours=len(images["pages"]))  # the last page's upload
             if sk["critique"] and sk["stage"] == "complete":
-                c = critique_row(sk, sk["persona"])
+                c = critique_row(sk)
                 add(CritiqueResponse(sketch_id=sketch.id, sketcher_id=uid, final_sketch_provided=True,
                                      created_at=created + timedelta(hours=len(images["pages"]) + 1), **c))
                 sketch.critique_status = "done"
@@ -1003,8 +983,8 @@ def build(dry_run: bool, me: str | None):
     if dry_run:
         print("Dry run: images written to", UPLOAD_DIR, "| no database or logins touched.")
     else:
-        # Profiles and personas first, so every foreign key has its row.
-        order = ["Profile", "Paint", "PaletteItem", "Persona", "KitItem", "Sketch", "SketchUpload", "CritiqueResponse",
+        # Profiles first, so every foreign key has its row.
+        order = ["Profile", "Paint", "PaletteItem", "AdmiredSketcher", "KitItem", "Sketch", "SketchUpload", "CritiqueResponse",
                  "Follow", "SketchLike", "SketchComment", "SketchTag", "Event", "EventInstructor", "EventInterest",
                  "EventComment", "Spot", "SpotPhoto"]
         for name in order:
@@ -1026,7 +1006,7 @@ def reset(dry_run: bool = False, yes: bool = False):
     from app.core.database import SessionLocal
     from app.core.models import (CritiqueResponse, Event, EventComment, EventHiddenSketch, EventInstructor,
                                  EventInterest, EventReport, Follow, KitItem, KitWish, Paint, PaintFlag,
-                                 PaletteItem, Persona, Profile, Sketch, SketchComment, SketchLike, SketchTag,
+                                 PaletteItem, AdmiredSketcher, Profile, Sketch, SketchComment, SketchLike, SketchTag,
                                  SketchUpload, Spot, SpotPhoto)
     from sqlalchemy import or_
     client = _admin()
@@ -1065,7 +1045,7 @@ def reset(dry_run: bool = False, yes: bool = False):
             (PaletteItem, or_(PaletteItem.sketcher_id.in_(uids), PaletteItem.paint_id.in_(paint_ids))),
             (Paint, Paint.id.in_(paint_ids)),
             (Sketch, Sketch.id.in_(sketch_ids)),
-            (Persona, Persona.sketcher_id.in_(uids)),
+            (AdmiredSketcher, AdmiredSketcher.sketcher_id.in_(uids)),
             (Profile, Profile.id.in_(uids)),
         ]
 

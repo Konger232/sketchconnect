@@ -2,7 +2,7 @@
 SketchConnect middle server.
 
 Current architecture (ai_sketch_mentor_design_doc.md): three scoped,
-on-demand Gemini calls plus persona creation, profile CRUD, and plain
+on-demand Gemini calls, profile CRUD, and plain
 sketch CRUD, all returning structured JSON so the frontend can highlight
 specific spots on the photo rather than parsing narrative text.
 
@@ -25,7 +25,7 @@ from app.core import media
 from app.features.share import router as share
 from app.features.notes import router as notes
 from app.features.marks_analysis import router as marks_analysis
-from app.features.persona import router as persona
+from app.features.admired import router as admired
 from app.features.critique_agent import router as critique
 from app.features.sketches import router as sketches
 from app.features.profile import router as profile
@@ -153,7 +153,7 @@ app.include_router(share.router)
 app.include_router(notes.router)
 
 app.include_router(marks_analysis.router)
-app.include_router(persona.router)
+app.include_router(admired.router)
 app.include_router(critique.router)
 app.include_router(sketches.router)
 app.include_router(profile.router)
