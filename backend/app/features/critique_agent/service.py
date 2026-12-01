@@ -280,6 +280,15 @@ def voice_notes_text(db: Session, sketch: Sketch) -> str:
 
 def run_critique(db: Session, sketch: Sketch) -> None:
     """Build the journey from the database, call Gemini, store the result."""
+    result, final_image = critique_call(db, sketch)
+    _save(db, sketch, result, final_image)
+
+
+def critique_call(db: Session, sketch: Sketch, overrides: dict | None = None,
+                  final_override=None) -> tuple[dict, object]:
+    """The critique call and its checks, without saving: (result, final
+    image). `overrides` replaces prompt variables and `final_override` the
+    final sketch image (tools/safety_eval.py only)."""
     session_choices = json.dumps(sketch.session_choices or [])
     latest = (
         db.query(CritiqueResponse)
@@ -294,7 +303,9 @@ def run_critique(db: Session, sketch: Sketch) -> None:
     content_guard.require_clean(db, content_guard.sketch_photos(db, sketch), sketch.sketcher_id)
 
     final_image = None
-    if sketch.final_sketch_url:
+    if final_override is not None:
+        final_image = final_override
+    elif sketch.final_sketch_url:
         final_image = storage.open_image(sketch.final_sketch_url).convert("RGB")
 
     original = load_original(sketch)                # untouched upload
@@ -330,8 +341,7 @@ def run_critique(db: Session, sketch: Sketch) -> None:
         image_notes.append(render_prompt(PROMPTS / "final_sketch.md", n=len(images)))
 
     debug.print_marks("critique", sketch.id, sketch.marks, (sketch.cached_scene_analysis or {}).get("frame_aspect", 1.0))
-    prompt = render_prompt(
-        PROMPTS / "critique_agent.md",
+    variables = dict(
         admired_taste=admired_taste_text(db, sketch),
         scene_type=sketch.scene_type or "unknown",
         style=sketch.style or "unspecified",
@@ -346,6 +356,8 @@ def run_critique(db: Session, sketch: Sketch) -> None:
         prior_review_summary=prior_review_summary or "none — first critique this session",
         principles=", ".join(principles()),
     )
+    variables.update(overrides or {})
+    prompt = render_prompt(PROMPTS / "critique_agent.md", **variables)
 
     result = call_gemini_json(prompt, response_schema(), images, mock_name="critique")
     result["decision_trace"] = clean_trace(result.get("decision_trace"))
@@ -357,7 +369,10 @@ def run_critique(db: Session, sketch: Sketch) -> None:
         [result.get("critique"), result.get("prior_review_summary")]
         + [i["observation"] for k in ("habits", "opportunities") for i in trace[k]],
         "critique")
+    return result, final_image
 
+
+def _save(db: Session, sketch: Sketch, result: dict, final_image) -> None:
     db.add(CritiqueResponse(
         sketch_id=sketch.id,
         sketcher_id=sketch.sketcher_id,
