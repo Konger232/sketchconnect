@@ -1,0 +1,20 @@
+# What `gcloud run deploy --source .` uploads to Cloud Build (December 1,
+# 2026). Without this file gcloud uploaded the whole folder: the venv,
+# backups and debug output (about 700 MB), and .env. Keep in step with
+# .dockerignore.
+.gcloudignore
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+uploads/
+uploads_backup/
+debug_out/
+marks_eval_out/
+plan_read_out/
+**/__pycache__/
+*.pyc
+.DS_Store

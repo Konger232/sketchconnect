@@ -4,6 +4,7 @@
 .env.*
 !.env.example
 uploads/
+uploads_backup/
 debug_out/
 marks_eval_out/
 plan_read_out/
