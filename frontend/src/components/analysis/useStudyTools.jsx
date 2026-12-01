@@ -7,6 +7,8 @@ import { MaskedPhoto, SamplePhoto } from './ColorStage'
 import SwatchOverlay from './SwatchOverlay'
 import RecipeStrip from './RecipeStrip'
 
+const SAVE_ERROR = 'Could not save the number of values.'
+
 /**
  * The Value and Color tools (design doc, item 37): their state, saving and
  * photo panels. Moved from Edit Sketch so Edit Sketch and Capture share
@@ -61,7 +63,13 @@ export function useValueTool({ sketchId, sketch, active, enabled, photoKey }) {
   const unsavedRef = useRef(null)
   function send(n) {
     const request = api.put(`/api/sketches/${sketchId}/studies`, { value_levels: n })
-      .then(() => { if (unsavedRef.current === n) unsavedRef.current = null })
+      .then(() => {
+        if (unsavedRef.current !== n) return
+        unsavedRef.current = null
+        // The save worked (a retry, or Done): drop its error message, but
+        // leave a reading error alone.
+        setError((e) => (e === SAVE_ERROR ? null : e))
+      })
     request.catch(() => {})
     return request
   }
@@ -69,7 +77,7 @@ export function useValueTool({ sketchId, sketch, active, enabled, photoKey }) {
     setLevels(n)
     setError(null)
     unsavedRef.current = n
-    send(n).catch(() => setError('Could not save the number of values.'))
+    send(n).catch(() => setError(SAVE_ERROR))
   }
   async function flush() {
     if (unsavedRef.current != null) await send(unsavedRef.current)

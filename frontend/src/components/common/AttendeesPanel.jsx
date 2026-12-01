@@ -4,12 +4,25 @@ import FloatPanel from './FloatPanel'
 import Avatar from './Avatar'
 import { api } from '../../lib/api'
 
-// Every sketcher who is interested in an event (GET /api/events/{id}/attendees).
+const PAGE = 100
+
+// Every sketcher who is interested in an event (GET /api/events/{id}/attendees),
+// a page at a time, so an event with hundreds of people shows all of them.
 export default function AttendeesPanel({ eventId, onClose }) {
   const [data, setData] = useState(null)
+  const [loadingMore, setLoadingMore] = useState(false)
   useEffect(() => {
-    api.get(`/api/events/${eventId}/attendees`).then(({ data: d }) => setData(d)).catch(() => setData({ people: [], total: 0 }))
+    api.get(`/api/events/${eventId}/attendees`, { params: { offset: 0, limit: PAGE } })
+      .then(({ data: d }) => setData(d)).catch(() => setData({ people: [], total: 0 }))
   }, [eventId])
+
+  function more() {
+    setLoadingMore(true)
+    api.get(`/api/events/${eventId}/attendees`, { params: { offset: data.people.length, limit: PAGE } })
+      .then(({ data: d }) => setData((cur) => ({ people: [...cur.people, ...d.people], total: d.total })))
+      .catch(() => {})
+      .finally(() => setLoadingMore(false))
+  }
 
   return (
     <FloatPanel placement="modal" title="Sketchers who are interested" onClose={onClose} width="420px">
@@ -27,6 +40,11 @@ export default function AttendeesPanel({ eventId, onClose }) {
           </li>
         ))}
       </ul>
+      {data && data.people.length < data.total && (
+        <button type="button" onClick={more} disabled={loadingMore} className="mt-2 text-sm font-semibold text-ink/70 hover:text-ink">
+          {loadingMore ? 'Loading…' : `Show more (${data.total - data.people.length} left)`}
+        </button>
+      )}
     </FloatPanel>
   )
 }

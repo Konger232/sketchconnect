@@ -513,19 +513,23 @@ def event_page(event_id: str, db: Session = Depends(get_db), viewer: str | None 
     }
 
 
-def _attendees(db: Session, event_id: str, limit: int) -> list[dict]:
-    """The sketchers who are interested, earliest first."""
+def _attendees(db: Session, event_id: str, limit: int, offset: int = 0) -> list[dict]:
+    """The sketchers who are interested, earliest first. The sketcher id
+    breaks ties, so pages never repeat or skip someone."""
     return [person(p) for p in (db.query(Profile)
             .join(EventInterest, EventInterest.sketcher_id == Profile.id)
             .filter(EventInterest.event_id == event_id)
-            .order_by(EventInterest.created_at).limit(limit).all())]
+            .order_by(EventInterest.created_at, EventInterest.sketcher_id)
+            .offset(offset).limit(limit).all())]
 
 
 @router.get("/events/{event_id}/attendees")
-def event_attendees(event_id: str, db: Session = Depends(get_db), viewer: str | None = Depends(get_optional_sketcher_id)):
-    """Everyone who is interested, for the \"+ more\" panel."""
+def event_attendees(event_id: str, offset: int = 0, limit: int = 100,
+                    db: Session = Depends(get_db), viewer: str | None = Depends(get_optional_sketcher_id)):
+    """The sketchers who are interested, for the \"+ more\" panel, a page at
+    a time (offset and limit, at most 200). `total` counts everyone."""
     total = db.query(func.count()).select_from(EventInterest).filter(EventInterest.event_id == event_id).scalar() or 0
-    people = _attendees(db, event_id, 500)
+    people = _attendees(db, event_id, max(1, min(limit, 200)), max(0, offset))
     return {"people": people, "total": total}
 
 

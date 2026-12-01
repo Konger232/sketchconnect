@@ -27,14 +27,28 @@ export async function trySave(sketchId, key, run) {
   }
 }
 
-/** Send every waiting save for this sketch, in order. Throws on the first that fails. */
-export async function flushPending(sketchId) {
+const flushing = new Map() // sketchId -> the flush running now
+
+/**
+ * Send every waiting save for this sketch, in order. Throws on the first
+ * that fails. Only one flush runs per sketch: a second call (Done while the
+ * connection comes back) waits for it, then sends whatever is still left, so
+ * a save never runs twice.
+ */
+export function flushPending(sketchId) {
+  const running = flushing.get(sketchId)
+  if (running) return running.catch(() => {}).then(() => flushPending(sketchId))
   const saves = waiting.get(sketchId)
-  if (!saves) return
-  for (const [key, run] of [...saves]) {
-    await run()
-    saves.delete(key)
-  }
+  if (!saves || saves.size === 0) return Promise.resolve()
+  const flush = (async () => {
+    for (const [key, run] of [...saves]) {
+      await run()
+      // A newer save with the same key may have replaced this one meanwhile.
+      if (saves.get(key) === run) saves.delete(key)
+    }
+  })().finally(() => flushing.delete(sketchId))
+  flushing.set(sketchId, flush)
+  return flush
 }
 
 if (typeof window !== 'undefined') {
