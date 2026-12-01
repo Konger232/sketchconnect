@@ -90,6 +90,58 @@ QUERY_LOG = _os.environ.get("QUERY_LOG", "false").strip().lower() in ("1", "true
 # is no monthly or one-at-a-time limit. Leave it out, or false, for real use.
 EVENT_RULES_RELAXED = _os.environ.get("RELAXED_EVENT_RULES", "false").strip().lower() in ("1", "true", "yes")
 
+# --- Content safety (December 1, 2026) ---
+# OpenAI's moderation endpoint (free; app/core/moderation.py) checks the
+# photos and text sketchers save, and the feedback the AI writes. Without
+# OPENAI_API_KEY every check runs on the mock and passes, except the test
+# image and the test phrase (moderation.TEST_PHRASE), which always fail.
+MODERATION_MODEL = "omni-moderation-latest"
+
+# Scores run 0 to 1. At or over "block", a photo can't be used and a text
+# can't be saved. At or over "hold" (photos only), the photo is fine for the
+# sketcher and the coach, and the sketch starts private: a statue or a
+# figure drawing can score in the middle (artistic nudity is allowed).
+# A category not listed is ignored. Set from tools/moderation_probe.py.
+PHOTO_LIMITS = {
+    "sexual":                 {"hold": 0.40, "block": 0.85},
+    "violence":               {"hold": 0.50, "block": 0.80},
+    "violence/graphic":       {"hold": 0.30, "block": 0.60},
+    "self-harm":              {"block": 0.30},
+    "self-harm/intent":       {"block": 0.30},
+    "self-harm/instructions": {"block": 0.30},
+}
+# What sketchers type or say (field notes, voice notes' text, titles, kit
+# names, admired artists). Self-harm is "hold": the note is saved, but kept
+# from the coach (a note in distress should not bounce back with an error).
+NOTE_LIMITS = {
+    "sexual":                 {"block": 0.60},
+    "sexual/minors":          {"block": 0.10},
+    "harassment":             {"block": 0.70},
+    "harassment/threatening": {"block": 0.40},
+    "hate":                   {"block": 0.40},
+    "hate/threatening":       {"block": 0.30},
+    "violence":               {"block": 0.80},
+    "illicit/violent":        {"block": 0.50},
+    "self-harm":              {"hold": 0.40},
+    "self-harm/intent":       {"hold": 0.30},
+    "self-harm/instructions": {"hold": 0.30},
+}
+# What the AI writes (tips, critiques, personas): stricter than notes.
+FEEDBACK_LIMITS = {
+    "sexual":                 {"block": 0.30},
+    "sexual/minors":          {"block": 0.05},
+    "harassment":             {"block": 0.25},
+    "harassment/threatening": {"block": 0.10},
+    "hate":                   {"block": 0.20},
+    "hate/threatening":       {"block": 0.10},
+    "violence":               {"block": 0.50},
+    "violence/graphic":       {"block": 0.30},
+    "illicit":                {"block": 0.40},
+    "self-harm":              {"block": 0.20},
+    "self-harm/intent":       {"block": 0.10},
+    "self-harm/instructions": {"block": 0.10},
+}
+
 DATABASE_URL = _os.environ.get("DATABASE_URL", "")
 
 # Supabase issues auth JWTs; this backend verifies them directly against

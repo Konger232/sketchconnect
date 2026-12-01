@@ -729,3 +729,20 @@ alter table sketches add column if not exists location_hidden boolean not null d
 -- Capture reads the plan in the background (November 26, 2026; design doc,
 -- item 56): None | pending | done | failed. Safe to run again.
 alter table sketches add column if not exists plan_status text;
+
+-- Content safety (December 1, 2026): moderation results, scores only, never
+-- the image or text (app/core/moderation.py). Safe to run again.
+create table if not exists content_checks (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null,                -- photo | note | feedback
+  ref text not null,                 -- file name, or table.column:id
+  sketcher_id uuid,
+  status text not null,              -- pending | ok | hold | block | error
+  category text,
+  scores jsonb,
+  created_at timestamp default now(),
+  updated_at timestamp default now()
+);
+create unique index if not exists content_checks_photo on content_checks (ref) where kind = 'photo';
+create index if not exists content_checks_flagged on content_checks (created_at) where status in ('hold', 'block');
+alter table content_checks enable row level security;

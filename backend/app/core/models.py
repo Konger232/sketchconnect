@@ -481,3 +481,24 @@ class SpotPhoto(Base):
     taken_at = Column(DateTime(timezone=True), nullable=True)
     position = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+# ---- content safety (December 1, 2026) ----
+
+class ContentCheck(Base):
+    """One moderation result (app/core/moderation.py). Photos get a row when
+    they are saved (kind 'photo', ref = the stored file name), so Done and
+    the critique can wait for it or refuse a blocked photo. Notes and the
+    AI's feedback get a row only when they fail, as a log for tuning the
+    limits. No image or text is ever kept here, only scores."""
+    __tablename__ = "content_checks"
+
+    id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
+    kind = Column(String, nullable=False)              # photo | note | feedback
+    ref = Column(String, nullable=False)               # file name, or table.column:id
+    sketcher_id = Column(UUID(as_uuid=False), nullable=True)
+    status = Column(String, nullable=False)            # pending | ok | hold | block | error
+    category = Column(String, nullable=True)           # the category that decided it
+    scores = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
