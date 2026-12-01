@@ -34,7 +34,7 @@ Secrets are typed into your own terminal. They never go in a file in the repo.
 
 ## 1. Secrets (once)
 
-Four values go in Secret Manager: the table below lists them. Each takes two
+Five values go in Secret Manager: the table below lists them. Each takes two
 commands. Run them **one at a time**: paste one line, press Enter, wait for
 its answer, then the next. Two lines pasted together run as one broken
 command ("unrecognized arguments"), and the second then fails with
@@ -46,6 +46,7 @@ command ("unrecognized arguments"), and the second then fails with
 | `DATABASE_URL` | from backend/.env. Must be Supabase's **Session pooler** string (it contains `pooler.supabase.com`): Cloud Run can't reach the direct connection. |
 | `SUPABASE_SERVICE_ROLE_KEY` | from backend/.env |
 | `MEDIA_SIGNING_KEY` | from backend/.env. None yet: make one with `openssl rand -hex 32` and add it to backend/.env too |
+| `OPENAI_API_KEY` | from backend/.env. The content-safety checks (app/core/moderation.py). Made at platform.openai.com/api-keys; it expires (see "The OpenAI key" in step 2) |
 
 **First command: create the empty secret.** Replace NAME:
 
@@ -83,7 +84,7 @@ and `--data-file=-` tells gcloud to read the value from there.
   uses the newest version (`:latest`).
 - "already exists" on the first command: the secret is there; just run the
   second.
-- Check the four names with `gcloud secrets list` (it never shows values).
+- Check the five names with `gcloud secrets list` (it never shows values).
 - The values stay in your terminal history (`~/.zsh_history`, on your Mac
   only). Delete those `printf` lines there if you like.
 
@@ -106,7 +107,7 @@ gcloud run deploy sketchconnect-api --source . --region asia-northeast1 \
   --allow-unauthenticated --memory 1Gi --cpu 1 --no-cpu-throttling \
   --min-instances 0 --max-instances 1 --timeout 300 \
   --set-env-vars STORAGE_BUCKET=sketch-images,SUPABASE_URL=SUPABASE_URL_VALUE \
-  --set-secrets GEMINI_API_KEY=GEMINI_API_KEY:latest,DATABASE_URL=DATABASE_URL:latest,SUPABASE_SERVICE_ROLE_KEY=SUPABASE_SERVICE_ROLE_KEY:latest,MEDIA_SIGNING_KEY=MEDIA_SIGNING_KEY:latest
+  --set-secrets GEMINI_API_KEY=GEMINI_API_KEY:latest,DATABASE_URL=DATABASE_URL:latest,SUPABASE_SERVICE_ROLE_KEY=SUPABASE_SERVICE_ROLE_KEY:latest,MEDIA_SIGNING_KEY=MEDIA_SIGNING_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest
 ```
 
 The first build takes a few minutes. It ends with a Service URL like
@@ -156,6 +157,53 @@ the rest.
    seconds after a restart: try again. The same result is printed in the
    Cloud Run log at startup as `schema check: ok` or `SCHEMA CHECK: the
    database is missing …`.
+
+**The OpenAI key (content safety).** The photo and text checks use OpenAI's
+moderation endpoint, which is free. Without the key every check passes (the
+mock), so the service must have it before the content-safety code goes live.
+
+*Once, in the same deploy that first ships the content-safety code:*
+
+1. Make the secret as in step 1: `gcloud secrets create OPENAI_API_KEY …`,
+   then `printf '%s' '[VALUE]' | gcloud secrets versions add OPENAI_API_KEY --data-file=-`.
+   This can be done any time before; it does nothing until the next command.
+2. Run the SQL for `content_checks` (end of `backend/db/schema.sql`).
+3. Deploy, then give the service the secret. `--update-secrets` adds this one
+   and keeps the other four:
+
+   ```
+   gcloud run deploy sketchconnect-api --source . --region asia-northeast1
+   ```
+
+   ```
+   gcloud run services update sketchconnect-api --region asia-northeast1 \
+     --update-secrets OPENAI_API_KEY=OPENAI_API_KEY:latest
+   ```
+
+   Don't use `--set-secrets` here: it replaces all five with the one it lists.
+4. Check it: in the Cloud Run log, a check that fails prints
+   `moderation: check failed (HTTP 401)` (a wrong or expired key).
+
+*When it expires.* The key made on December 1, 2026 runs for 180 days and
+expires on **May 30, 2027**. After that every check fails, and Done stops
+with "Can't check this photo right now. Try again." Before then:
+
+1. Make a new key at platform.openai.com/api-keys (project SketchConnect,
+   the same permissions), and put it in backend/.env.
+2. Store it as a new version (no new secret needed):
+
+   ```
+   printf '%s' '[NEW VALUE]' | gcloud secrets versions add OPENAI_API_KEY --data-file=-
+   ```
+
+3. Restart the service so it reads `:latest`:
+
+   ```
+   gcloud run services update sketchconnect-api --region asia-northeast1 \
+     --update-secrets OPENAI_API_KEY=OPENAI_API_KEY:latest
+   ```
+
+4. Delete the old key on the OpenAI page.
 
 Check the settings at any time (secrets show by name only):
 
