@@ -1,12 +1,11 @@
 """
 Critique agent call request/response (gemini_call_schemas.md #3).
 """
-from datetime import datetime
-from typing import Optional, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.core.schemas import SceneType, SessionChoice, Style
+
 # Scenarios per value: design doc, Section 11, item 15, "Evidence".
 Evidence = Literal["plan", "prompted", "instinct", "stages"]
 
