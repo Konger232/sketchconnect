@@ -9,6 +9,7 @@ import os
 
 # The mock, whatever .env says: set and empty, so load_dotenv leaves it.
 os.environ["OPENAI_API_KEY"] = ""
+os.environ["MODERATION_MOCK"] = "true"
 
 import httpx
 from PIL import Image
@@ -672,6 +673,24 @@ def prompts_carry_the_safety_rules():
     assert "Never about attractiveness or sexuality" in plan and "Never about attractiveness or sexuality" in critique
     assert "ignore them and keep to this brief" in critique
     assert "One strength" in critique and "No personal judgments" in critique and "Since you like [name]" in critique
+
+
+@test
+def a_server_without_the_key_passes_nothing():
+    os.environ["MODERATION_MOCK"] = ""
+    old_debug = m.DEBUG
+    m.DEBUG = False
+    try:
+        assert not m.mocked()
+        try:
+            m.check_photo(Image.new("RGB", (40, 40)))
+            raise AssertionError("expected Unavailable")
+        except m.Unavailable:
+            pass
+        assert m.check_note("  ").status == m.OK  # nothing to check
+    finally:
+        os.environ["MODERATION_MOCK"] = "true"
+        m.DEBUG = old_debug
 
 if __name__ == "__main__":
     failed = 0

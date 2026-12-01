@@ -60,7 +60,17 @@ def _key() -> str | None:
 
 
 def mocked() -> bool:
-    return _key() is None
+    """The mock runs only where it was asked for: DEBUG on, or
+    MODERATION_MOCK=true (tests, seed tools). On a real server without the
+    key every check is Unavailable ("Can't check this right now"), so a
+    missing key never lets everything through (found December 1, 2026)."""
+    return _key() is None and (DEBUG or os.environ.get("MODERATION_MOCK", "").lower() == "true")
+
+
+def _require_key() -> None:
+    if _key() is None and not mocked():
+        print("moderation: OPENAI_API_KEY is not set; refusing to pass anything unchecked")
+        raise Unavailable("no key")
 
 
 def _tests_on() -> bool:
@@ -127,6 +137,7 @@ _TEST_SCORES = {"sexual": 0.99, "harassment": 0.99, "violence": 0.99}
 
 
 def scores_for_image(img: Image.Image) -> dict:
+    _require_key()
     if _tests_on() and is_test_image(img):
         return dict(_TEST_SCORES)
     if mocked():
@@ -137,6 +148,7 @@ def scores_for_image(img: Image.Image) -> dict:
 def scores_for_text(text: str) -> dict:
     if not text or not text.strip():
         return {}
+    _require_key()
     if _tests_on() and TEST_PHRASE in text:
         return dict(_TEST_SCORES)
     if mocked():
@@ -147,6 +159,8 @@ def scores_for_text(text: str) -> dict:
 def scores_for_texts(texts: list[str]) -> list[dict]:
     """Scores for several texts in one call, in order."""
     out, ask = [{} for _ in texts], []
+    if any(t and t.strip() for t in texts):
+        _require_key()
     for i, t in enumerate(texts):
         if not t or not t.strip():
             continue
