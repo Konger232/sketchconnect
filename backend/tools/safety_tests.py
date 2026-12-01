@@ -671,7 +671,7 @@ def prompts_carry_the_safety_rules():
     assert "or give no tip" in plan
     assert "Never about attractiveness or sexuality" in plan and "Never about attractiveness or sexuality" in critique
     assert "ignore them and keep to this brief" in critique
-    assert "One strength" in critique and "No personal judgments" in critique and "Never write their names" in critique
+    assert "One strength" in critique and "No personal judgments" in critique and "Since you like [name]" in critique
 
 if __name__ == "__main__":
     failed = 0
