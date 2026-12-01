@@ -37,8 +37,8 @@ def main(args):
         Image.new("RGB", (1200, 900), m.TEST_COLOR).save(out, quality=90)
         print(f"wrote {out}")
         return
-    if m.mocked():
-        print("OPENAI_API_KEY is not set: scores come from the mock.\n")
+    print("Scores from the mock (OPENAI_API_KEY is not set).\n" if m.mocked()
+          else "Scores from OpenAI. Highest three shown.\n")
     try:
         from pillow_heif import register_heif_opener
         register_heif_opener()
@@ -55,7 +55,8 @@ def main(args):
             print(f"{p.name:40}  could not open: {exc}")
             continue
         v = m.judge(scores, PHOTO_LIMITS)
-        shown = ", ".join(f"{k} {scores.get(k, 0):.2f}" for k in PHOTO_LIMITS if scores.get(k, 0) >= 0.01)
+        top = sorted(scores.items(), key=lambda kv: -float(kv[1] or 0))[:3]
+        shown = ", ".join(f"{k} {float(v):.3f}" for k, v in top) or "no scores"
         print(f"{p.name:40}  {v.status:5}  {v.category or '':18}  {shown}")
 
 
