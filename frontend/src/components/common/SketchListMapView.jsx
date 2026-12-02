@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Circle, MapContainer, Marker, TileLayer, useMap } from 'react-leaflet'
+import { Circle, MapContainer, Marker, TileLayer } from 'react-leaflet'
 import Icon from './Icon'
 import SketchCard, { RATIOS } from './SketchCard'
 import SketchPins from './SketchPins'
 import { BackToSketch, FitToMarkers, FlyTo, pinIcon } from './LocationMap'
+import MapResizeHandle, { MapFit, useMapResize } from './MapResizeHandle'
 import LocationSearchField from './LocationSearchField'
 import { sketchDate } from '../../lib/sketchDate'
 
@@ -59,11 +60,6 @@ function usePhoneMapHeight(ref, active) {
 }
 
 // Leaflet keeps its first size; tell it when the box changes.
-function ResizeMap({ height }) {
-  const map = useMap()
-  useEffect(() => { map.invalidateSize() }, [height, map])
-  return null
-}
 const CARD_H = 340 // image 4:5 at 220 px, plus the caption
 
 const stamp = (it) => {
@@ -90,6 +86,7 @@ export default function SketchListMapView({
   const [focus, setFocus] = useState(null) // a place picked in the search over the map
   const mapBox = useRef(null)
   const phoneHeight = usePhoneMapHeight(mapBox, view === 'map')
+  const resize = useMapResize() // drag the bar under the map (December 2, 2026)
 
 
   const located = items.filter((it) => it.lat != null && it.lon != null)
@@ -147,9 +144,12 @@ export default function SketchListMapView({
           {located.length === 0 ? (
             <p className="text-sm text-ink/50">None of these sketches has a location.</p>
           ) : (
-            <MapContainer center={[located[0].lat, located[0].lon]} zoom={13} scrollWheelZoom
-              className="h-[420px] w-full md:h-[520px]" style={phoneHeight ? { height: phoneHeight } : undefined}>
-              <ResizeMap height={phoneHeight} />
+            <>
+            {/* The box holds the size: MapContainer's own props are fixed once it mounts. */}
+            <div ref={resize.box} className="h-[420px] w-full md:h-[520px]"
+              style={resize.style || (phoneHeight ? { height: phoneHeight } : undefined)}>
+            <MapContainer center={[located[0].lat, located[0].lon]} zoom={13} scrollWheelZoom className="h-full w-full">
+              <MapFit height={resize.height || phoneHeight} />
               <TileLayer
                 attribution='Tiles &copy; Esri &mdash; Sources: Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
                 url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
@@ -166,6 +166,9 @@ export default function SketchListMapView({
               )}
               <SketchPins sketches={onMap} />
             </MapContainer>
+            </div>
+            <MapResizeHandle resize={resize} />
+            </>
           )}
           {searchPlaces && located.length > 0 && (
             <div className="absolute right-3 top-3 z-[1000] w-[min(320px,calc(100%-24px))] rounded-lg bg-white p-1.5 shadow-lg">

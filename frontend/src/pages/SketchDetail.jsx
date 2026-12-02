@@ -410,7 +410,7 @@ export default function SketchDetail() {
               <span className="absolute left-2.5 top-2.5 bg-white px-2 py-0.5 text-xs font-semibold">Reference</span>
             </div>
             <div className="relative overflow-hidden">
-              <LocationMap lat={s.location?.lat} lon={s.location?.lon} height="h-full min-h-[256px]" rounded={false} />
+              <LocationMap lat={s.location?.lat} lon={s.location?.lon} height="h-full min-h-[256px]" rounded={false} resizable={false} />
             </div>
           </div>
         </div>

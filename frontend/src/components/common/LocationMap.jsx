@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import L from 'leaflet'
 import Icon from './Icon'
+import MapResizeHandle, { MapFit, useMapResize } from './MapResizeHandle'
 import { Circle, MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import markerIcon from 'leaflet/dist/images/marker-icon.png'
@@ -176,8 +177,11 @@ export function BackToSketch({ markers, zoom = 13, label = 'Back to the sketch',
 // dashed circle (radius in metres). onMapClick: a click on empty map.
 export default function LocationMap({
   lat, lon, label, points, zoom = 13, editable = false, onLocationChange, height = 'h-72', hint = true,
-  pins, onPinClick, onMapClick, ring, rounded = true, focus,
+  pins, onPinClick, onMapClick, ring, rounded = true, focus, resizable = true,
 }) {
+  // Every map box can be dragged taller (December 2, 2026). Off only where
+  // the box fills a fixed tile (SketchDetail's place tile beside the photo).
+  const resize = useMapResize()
   const custom = Boolean(pins?.length)
   const markers = custom ? pins : points?.length ? points : (lat != null && lon != null ? [{ lat, lon, label }] : [])
   const icons = useMemo(() => (custom ? pins.map(pinIcon) : []), [custom, pins])
@@ -202,7 +206,10 @@ export default function LocationMap({
 
   return (
     <div>
-      <MapContainer center={center} zoom={initialZoom} scrollWheelZoom className={`${height} w-full ${rounded ? 'rounded-lg' : ''}`}>
+      {/* The box holds the size: MapContainer's own props are fixed once it mounts. */}
+      <div ref={resize.box} className={`${height} w-full`} style={resize.style}>
+      <MapContainer center={center} zoom={initialZoom} scrollWheelZoom className={`h-full w-full ${rounded ? 'rounded-lg' : ''}`}>
+        <MapFit height={resize.height} />
         <TileLayer
             attribution='Tiles &copy; Esri &mdash; Sources: Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
             url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
@@ -253,6 +260,8 @@ export default function LocationMap({
           </Marker>
         ))}
       </MapContainer>
+      </div>
+      {resizable && <MapResizeHandle resize={resize} />}
       {editable && hint && (
         <p className="mt-1 text-xs text-ink/50">
           {markers.length > 0 ? 'Click the map or drag the pin to adjust the location.' : "Click the map to set this sketch's location."}

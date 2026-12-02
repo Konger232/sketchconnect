@@ -81,7 +81,7 @@ export default function HomeAreaField() {
         zoom={radius >= 2000 ? 12 : 14}
         editable
         hint={false}
-        height="h-[220px]"
+        height="h-[360px]"
         onLocationChange={(l) => setSpot(l)}
         focus={spot ? { lat: spot.lat, lon: spot.lon, zoom: radius >= 2000 ? 12 : 14 } : null}
         ring={spot ? { lat: spot.lat, lon: spot.lon, radius } : null}
