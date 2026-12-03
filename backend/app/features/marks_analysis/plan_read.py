@@ -21,7 +21,7 @@ MAX_TIPS = 2
 # Word limits (item 25, "Tips"). Over them, a tip is dropped.
 TIP_NAME_WORDS = 3
 TIP_WORDS = 18  # the prompt asks for 14; tips that finish the lead-in run a little longer (November 29, 2026; 10 before November 27)
-WHY_WORDS = 22  # the why is the lead-in to the tips, ending "you could:" (November 29, 2026; was 16, 12 before)
+WHY_WORDS = 20  # the why says what the strokes already do, "Your …" (December 3, 2026; 22 while it was the "you could:" lead-in)
 # Two tips repeat each other when half or more of their words are shared.
 REPEAT_OVERLAP = 0.5
 

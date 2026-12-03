@@ -86,14 +86,16 @@ $types
 - `none`: no stroke carries it. The photo may still offer it.
 Every strong or moderate principle needs at least one stroke that no principle above it in your list already uses. If all its strokes are taken, it is none. Do not stretch a reason to fill a group. When in doubt, use none.
 - Strong and moderate: `mark_ids` (the strokes that carry it), `elements` (prefer one the list above marks strong for that principle), `why` and 1 or 2 `tips`.
-- `why` is what the sketcher seems to set out to do with this principle, read from what their strokes trace in the photo (`traces`) and their elements. Write it as the start of a sentence to the sketcher that names those parts of the scene and ends with "you could:". 22 words or fewer. Example: "To offset the tall pole on the right against the figure on the left, you could:".
+- `why` is one plain sentence on what the sketcher's strokes already do with this principle, read from what they trace in the photo (`traces`) and their elements. Start with "Your", name those parts of the scene, and end with a full stop. 16 words or fewer. Example: "Your long vertical line sets the pole and its tangle of leaves apart."
 - None: `mark_ids`, `elements` and `tips` empty, `why` empty.
 
 `relationships`: how parts of the plan relate, using the relationship types above. Each one appears once, under its type's own principle, and only when that principle is strong or moderate. Up to 2 per principle. Each has `type`, `principle`, `objects` (1 to 3 short names of parts of the scene, such as "the red lantern"), `mark_ids`, `why` (one plain sentence, 16 words or fewer, not ending in "you could:") and exactly 1 tip. Say how the parts relate. Do not repeat the principle's own why or tips.
 
 ## Tips
-A tip is one short, optional technique or check, the way a sketcher friend would say it beside them on location. It is grounded in the principle's strokes and the part of the scene they trace, and names that part. If you can't tell what a stroke traces, refer to the stroke itself ("the long line on the left") or give no tip.
-- A strong or moderate principle's tips, and its relationships' tips, finish its `why`. Start with a verb and a capital letter, no full stop, 14 words or fewer. Example, after the `why` above: "Leave the open white wall on the left as bare paper".
+A tip is one short, gentle question, the way a sketcher friend would ask beside them on location. It invites one optional technique or check, and the sketcher can answer it with the pencil, not in words. It is grounded in the principle's strokes and the part of the scene they trace, and names that part. If you can't tell what a stroke traces, refer to the stroke itself ("the long line on the left") or give no tip.
+- Two kinds. "What if …?" offers something to try: "What if the passageway stayed lighter than the walls on either side?" "How many …?", "Where …?" or "Does …?" asks them to look or measure: "How many windows tall is the pole, before you commit to ink?"
+- Each question names a part of this scene and a concrete action or measurement. Never vague ("What could make this more interesting?"), never a yes-or-no about liking something, never a test with a right answer.
+- A capital letter, a question mark at the end, 14 words or fewer.
 - `name`: 3 words or fewer, a label for the tip. It is not shown to the sketcher.
 - About how to draw this scene: what to simplify, what to measure, where to push contrast, what to leave white, what to keep light. Never which subjects to add or leave out.
 - Most tips name no medium. Name one only when the technique depends on it (a wash, a dry edge, pressing harder with a pen), and in at most 2 tips in the whole plan. Name only media listed under Session Input Data.

@@ -118,8 +118,9 @@ export default function PlanReadCard({
 
   const tipRow = (p, t, key) => {
     const on = bookmarks.has(bookmarkKey(p.principle, t.name))
-    // The tip finishes the principle's lead-in ("…, you could:"), so its
-    // label is not shown (November 29, 2026). The label still keys bookmarks.
+    // A tip is a gentle question under the principle's why (December 3,
+    // 2026; a "you could:" lead-in before). Its label is not shown; it
+    // still keys bookmarks.
     return row({
       key, text: cap(t.tip), selected: on, // a capital first letter (November 29, 2026)
       onClick: () => light(key, t.ids),
