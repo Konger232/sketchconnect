@@ -33,6 +33,9 @@ export default function FloatPanel({
   bodyClassName = '',
   // false: a press outside does not close it (unsaved typing inside)
   closeOnOutside = true,
+  // A Dock under the body (Edit gear, Edit palette): on a phone the body
+  // shrinks as it is dragged up.
+  dock = null,
   children,
 }) {
   const panelRef = useRef(null)
@@ -85,7 +88,7 @@ export default function FloatPanel({
       aria-modal={placement === 'modal' ? 'true' : undefined}
       aria-label={typeof title === 'string' ? title : undefined}
       tabIndex={-1}
-      className={`float-panel outline-none ${sheet ? 'float-sheet' : ''} ${frame} ${className}`}
+      className={`float-panel outline-none ${sheet ? 'float-sheet' : ''} ${dock ? 'float-docked' : ''} ${frame} ${className}`}
       style={vars}
     >
       {(title || onClose) && (
@@ -99,6 +102,7 @@ export default function FloatPanel({
         </div>
       )}
       <div className={`float-body ${bodyClassName}`}>{children}</div>
+      {dock}
       {footer && <div className="float-foot">{footer}</div>}
     </div>
   )

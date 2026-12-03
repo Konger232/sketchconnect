@@ -48,7 +48,7 @@ export default function BagPhotos({ photos, items, active = 0, onActive, editing
           return (
             // The pin and its card share a hover area, so the card stays
             // open while the pointer moves onto it.
-            <span key={i.id} className={`group absolute z-[1] -translate-x-1/2 -translate-y-1/2 hover:z-20 ${busy ? 'pointer-events-none opacity-40' : ''}`}
+            <span key={i.id} data-selected={selectedId === i.id || undefined} className={`group absolute z-[1] -translate-x-1/2 -translate-y-1/2 hover:z-20 ${busy ? 'pointer-events-none opacity-40' : ''}`}
               style={{ left: `${i.spot.x * 100}%`, top: `${i.spot.y * 100}%`, zIndex: open === i.id ? 20 : undefined }}>
               <button type="button" aria-label={i.label} aria-expanded={open === i.id}
                 onClick={(e) => { e.stopPropagation(); setOpen(open === i.id ? null : i.id) }}

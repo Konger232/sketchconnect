@@ -137,6 +137,8 @@
   /* A dark grey, so the panel reads apart from the black photo stage: the
      dock on a phone and the right panel on a computer (December 3, 2026). */
   .sc-dock, .sc-dock .sc-footer-pinned { background: var(--dock-bg); }
+  /* The white panels (Edit gear, Edit palette) keep their white. */
+  .sc-dock.sc-dock-light { @apply bg-white text-ink max-md:border-ink/10; }
   /* A SketchModal with `fill` (a Dock under the photo): on a phone the
      photo strip (StageStrip) takes the room the dock leaves, as it does on
      a computer, instead of its photo's full height. */
@@ -677,6 +679,10 @@
   .float-sheet    { @apply max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-[1501] max-md:max-h-[88dvh]
                            max-md:w-full max-md:rounded-b-none; }
   .float-head     { @apply flex shrink-0 items-center justify-between gap-3 border-b border-ink/10 px-4 py-3.5 md:px-6 md:py-5; }
+  /* A FloatPanel with a Dock (Edit gear, Edit palette): on a phone it takes
+     its full sheet height, so the body above the dock shrinks as the dock
+     is dragged up (December 3, 2026). */
+  .float-docked   { @apply max-md:h-[88dvh]; }
   .float-body     { @apply flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 md:px-6 md:py-5; }
   .float-foot     { @apply flex shrink-0 items-center justify-end gap-2.5 border-t border-ink/10 px-4 py-3 md:px-6;
                     padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }

@@ -11,7 +11,7 @@ import {
   canMerge, defaultLayout, dropPaint, emptyPan, mergePan, nearestPaints, panAt,
   placePaint, placed, resize, splitPan, swapPaint, MAX_COLS, MAX_ROWS,
 } from '../../lib/paletteLayout'
-import { useSheetDrag } from '../../lib/useSheetDrag'
+import Dock from './Dock'
 import { useWide } from '../../lib/useWide'
 
 const DRAG_START = 5 // px before a press becomes a drag
@@ -55,7 +55,6 @@ export default function PaletteEditPanel({ paints: startPaints, layout: startLay
   const wheelRef = useRef(null)
   const press = useRef(null)
   const [sheetOpen, setSheetOpen] = useState(true)
-  const sheet = useSheetDrag(sheetOpen, setSheetOpen, '.pal-sheet-title')
 
   useEffect(() => { api.get('/api/paints').then(() => setLibTick((t) => t + 1)).catch(() => {}) }, [])
 
@@ -312,6 +311,15 @@ export default function PaletteEditPanel({ paints: startPaints, layout: startLay
       width="900px"
       onClose={() => onClose()}
       closeOnOutside={form?.mode !== 'new'}
+      // On a phone the paint form is a white Dock under the palette: drag
+      // it up and the wheel and tin above stay in view, scrolling in the
+      // room left; tap the handle to fold it to its title (December 3, 2026).
+      dock={form && !wide ? (
+        <Dock tone="light" open={sheetOpen} setOpen={setSheetOpen} folded=".pal-sheet-title" label="the form"
+          top={() => window.innerHeight * 0.12 + 52} keep={140} className={sheetOpen ? '' : '[&_.pal-fields]:hidden'}>
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4">{formBody}</div>
+        </Dock>
+      ) : null}
       footer={
         <>
           {error && <span className="mr-auto text-sm text-accent">{error}</span>}
@@ -390,15 +398,6 @@ export default function PaletteEditPanel({ paints: startPaints, layout: startLay
       />
 
       {/* The form: the white bottom sheet (phone). */}
-      {form && !wide && (
-        <div ref={sheet.ref} className={`sc-sheet flex flex-col bg-white max-md:!z-[1600] ${sheet.className} ${sheetOpen ? '' : '[&_.pal-fields]:hidden'}`} style={sheet.style}>
-          <button type="button" className="sc-sheet-handle touch-none" {...sheet.handleProps}
-            aria-label={sheetOpen ? 'Fold the form down' : 'Open the form'} aria-expanded={sheetOpen}>
-            <span />
-          </button>
-          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4">{formBody}</div>
-        </div>
-      )}
 
       {/* The paint being dragged. */}
       {ghost && (

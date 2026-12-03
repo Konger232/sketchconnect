@@ -5,7 +5,7 @@ import ConfirmDialog from './ConfirmDialog'
 import FloatPanel from './FloatPanel'
 import Icon from './Icon'
 import { api } from '../../lib/api'
-import { useSheetDrag } from '../../lib/useSheetDrag'
+import Dock from './Dock'
 import { useWide } from '../../lib/useWide'
 
 // The fixed categories, in page order. Keys are kit_items.category
@@ -62,12 +62,18 @@ export default function EditKitPanel({ items: startItems, photos: startPhotos, o
   // On a phone the form is the draggable bottom sheet from Edit Sketch, in
   // white; opening it shows the photo above it.
   const [sheetOpen, setSheetOpen] = useState(true)
-  const sheet = useSheetDrag(sheetOpen, setSheetOpen, '.kit-sheet-title')
   const photoRef = useRef(null)
   useEffect(() => {
     if (!draftKey) return
     setSheetOpen(true)
-    if (!wide) photoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (wide) return undefined
+    // Phone: once the form's Dock has opened, the pin being edited is
+    // scrolled to the middle of the room left above it (December 3, 2026).
+    const t = setTimeout(() => {
+      const pin = photoRef.current?.querySelector('[data-selected]')
+      ;(pin || photoRef.current)?.scrollIntoView({ behavior: 'smooth', block: pin ? 'center' : 'start' })
+    }, 80)
+    return () => clearTimeout(t)
   }, [draftKey, wide])
 
   const tools = items
@@ -205,6 +211,15 @@ export default function EditKitPanel({ items: startItems, photos: startPhotos, o
         title="Edit gear"
         width="800px"
         onClose={() => onClose()}
+        // On a phone the form is a white Dock under the panel's body: drag
+        // it up and the bag photo above shrinks into view; tap the handle
+        // to fold the form down to its title (December 3, 2026).
+        dock={draft && !wide ? (
+          <Dock tone="light" open={sheetOpen} setOpen={setSheetOpen} folded=".kit-sheet-title" label="the form"
+            top={() => window.innerHeight * 0.12 + 52} keep={140} className={sheetOpen ? '' : '[&_.kit-fields]:hidden'}>
+            <div className="min-h-0 flex-1 overflow-y-auto">{form}</div>
+          </Dock>
+        ) : null}
         footer={
           <>
             {error && <span className="mr-auto text-sm text-accent">{error}</span>}
@@ -254,17 +269,6 @@ export default function EditKitPanel({ items: startItems, photos: startPhotos, o
         </div>
         {note && <p className="m-0 text-sm text-ink/80">{note === 'found' ? foundLine : note}</p>}
 
-        {/* On a phone the form is a white bottom sheet: drag the handle
-            to resize it, tap it to fold the form down to its title. */}
-        {draft && !wide && (
-          <div ref={sheet.ref} className={`sc-sheet flex flex-col bg-white max-md:!z-[1600] ${sheet.className} ${sheetOpen ? '' : '[&_.kit-fields]:hidden'}`} style={sheet.style}>
-            <button type="button" className="sc-sheet-handle touch-none" {...sheet.handleProps}
-              aria-label={sheetOpen ? 'Fold the form down' : 'Open the form'} aria-expanded={sheetOpen}>
-              <span />
-            </button>
-            <div className="min-h-0 flex-1 overflow-y-auto">{form}</div>
-          </div>
-        )}
 
         <ul className="m-0 flex list-none flex-col p-0">
           {tools.map((i) => {
