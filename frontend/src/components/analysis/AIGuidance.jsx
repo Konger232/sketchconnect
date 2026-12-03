@@ -31,6 +31,8 @@ export default function AIGuidance({
   onSuggestionChange,
   onMarksChange,
   suggestionTap = 0,
+  // No strokes yet: the Outline button under the ideas from the photo.
+  onOutline,
 }) {
   const [choices, setChoices] = useState(savedChoices)
   // The focal area drawn in red on the photo, and the areas added since.
@@ -103,7 +105,7 @@ export default function AIGuidance({
       <PlanReadCard planRead={planRead} onHighlight={onHighlight} vote={vote} onVote={handleVote}
         bookmarks={bookmarks} onBookmark={bookmarksLocked ? undefined : handleBookmark}
         suggestions={areas} onShowSuggestion={showArea}
-        onAdopt={bookmarksLocked ? undefined : adoptArea} />
+        onAdopt={bookmarksLocked ? undefined : adoptArea} onOutline={onOutline} />
     </div>
   )
 }

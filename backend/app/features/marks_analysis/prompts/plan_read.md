@@ -100,6 +100,9 @@ A tip is one short, gentle question, the way a sketcher friend would ask beside 
 - About how to draw this scene: what to simplify, what to measure, where to push contrast, what to leave white, what to keep light. Never which subjects to add or leave out.
 - Most tips name no medium. Name one only when the technique depends on it (a wash, a dry edge, pressing harder with a pen), and in at most 2 tips in the whole plan. Name only media listed under Session Input Data.
 
+## With no strokes
+When Session Input Data says there are no strokes, every principle is none, `relationships` is empty, and `scene_ideas` holds 2 tips about the photo itself, each about one of your `focal_regions`, following the Tips rules above (gentle questions that name the part of the scene). With strokes, `scene_ideas` is empty: tips build on the strokes only.
+
 ## Words
 - Plain words a beginner uses. No principle names and no design terms in `why` or tips: not "shape", "form", "mass", "element", "composition".
 - In text the sketcher reads, call what they drew "your plan", or a stroke, line, dot or loop. Never "mark" or "marks".

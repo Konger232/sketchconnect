@@ -72,7 +72,7 @@ function Thumbs({ vote, onVote }) {
 
 export default function PlanReadCard({
   planRead, onHighlight, vote = null, onVote, bookmarks = new Set(), onBookmark,
-  suggestions = [], onShowSuggestion, onAdopt,
+  suggestions = [], onShowSuggestion, onAdopt, onOutline,
 }) {
   // What is on the photo: a principle ('p:movement'), a tip ('b:movement:1')
   // or a focal area ('s:0').
@@ -80,6 +80,10 @@ export default function PlanReadCard({
 
   const principles = planRead?.principles || []
   const carried = principles.filter((p) => p.group !== 'none')
+  // No strokes: ideas from the photo (December 3, 2026), under their own
+  // name so their bookmarks never clash with a principle's.
+  const ideas = carried.length ? [] : (planRead?.scene_ideas || [])
+  const SCENE = { principle: 'scene' }
 
   function light(key, ids) {
     const next = lit === key || !ids?.length ? null : key
@@ -172,7 +176,18 @@ export default function PlanReadCard({
           .filter(Boolean).join(' ')}
       </p>
       {carried.length ? carried.map(block) : (
-        <p className="sc-body">Your strokes do not set up a design principle yet. Outline the shapes and edges you care about, then tap Done.</p>
+        <>
+          {ideas.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <p className="font-heading text-lg font-bold text-white">Ideas from your photo</p>
+              <div className="sc-options">{ideas.map((t, i) => tipRow(SCENE, t, `b:scene:${i}`))}</div>
+            </section>
+          )}
+          <p className="sc-body">What caught your eye first? Outline it, and ideas will build on it.</p>
+          {onOutline && (
+            <Button variant="choice" className="self-start" onClick={onOutline}>Outline</Button>
+          )}
+        </>
       )}
       {suggestions.length > 0 && (
         <div className="flex flex-col gap-2 pt-2">

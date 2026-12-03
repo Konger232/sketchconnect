@@ -45,7 +45,7 @@ from app.features.sketches.schemas import SketcherFocalPointInput
 PROMPTS = Path(__file__).parent / "prompts"
 
 # Bump when the cleaned result changes shape. Part of the cache fingerprint.
-ANALYSIS_VERSION = 23  # 23: tips as gentle questions, the why says what the strokes do (December 3, 2026); 22: content safety: tips grounded in their strokes, photo text is scene, the figure rule, the feedback check (December 1, 2026); 21: no tips for principles in none (November 29, 2026); 20: no tip dropped for its hidden label, tips up to 18 words, plain relationship why (November 29, 2026); 19: the why is the sketcher's intention, ending "you could:", and tips finish it (November 29, 2026); 18: 2 or 3 focal areas, why 16 words, a medium in 2 tips at most (November 29, 2026); 17: one call for the scene and the plan (item 56), fit and stroke_order_note dropped, warmer tips; 16: the plan read replaces the question flow (item 25), depth per stroke, areas, media; 15: line strong on rhythm and variety, form matches shape on every principle; 14: contrast split by element (value, color, texture, space; size is scale), color > balance strong; 13: three subjects (MAX_MARK_MEANING_QUESTIONS); 12: stroke roles defined in the prompt, measurement and alignment dropped; 11: with nothing selected, the guide asks about the shapes drawn first; 10: depth (foreground, middle, background) on objects and scene objects; 9: strokes that continue each other join one shape (JOIN_GAP); 8: AI writes all wording, bank sets types only, readings without names; 7: no style, photo-only scene facts; 6: 6: word limits; 5: subject kind, plain readings; 4: three-step guide (objects, relationships, principle steps); 3: unseen reticle
+ANALYSIS_VERSION = 23  # 23: tips as gentle questions, the why says what the strokes do, ideas from the photo with no strokes (December 3, 2026); 22: content safety: tips grounded in their strokes, photo text is scene, the figure rule, the feedback check (December 1, 2026); 21: no tips for principles in none (November 29, 2026); 20: no tip dropped for its hidden label, tips up to 18 words, plain relationship why (November 29, 2026); 19: the why is the sketcher's intention, ending "you could:", and tips finish it (November 29, 2026); 18: 2 or 3 focal areas, why 16 words, a medium in 2 tips at most (November 29, 2026); 17: one call for the scene and the plan (item 56), fit and stroke_order_note dropped, warmer tips; 16: the plan read replaces the question flow (item 25), depth per stroke, areas, media; 15: line strong on rhythm and variety, form matches shape on every principle; 14: contrast split by element (value, color, texture, space; size is scale), color > balance strong; 13: three subjects (MAX_MARK_MEANING_QUESTIONS); 12: stroke roles defined in the prompt, measurement and alignment dropped; 11: with nothing selected, the guide asks about the shapes drawn first; 10: depth (foreground, middle, background) on objects and scene objects; 9: strokes that continue each other join one shape (JOIN_GAP); 8: AI writes all wording, bank sets types only, readings without names; 7: no style, photo-only scene facts; 6: 6: word limits; 5: subject kind, plain readings; 4: three-step guide (objects, relationships, principle steps); 3: unseen reticle
 
 ROLES = ["perspective_guide", "eye_level", "ground_line", "contour", "big_shape",
          "gesture", "unclear"]
@@ -290,8 +290,11 @@ def response_schema() -> dict:
                             "required": ["type", "principle", "objects", "mark_ids", "why", "tips"],
                         },
                     },
+                    # With no strokes: gentle questions about the photo itself
+                    # (December 3, 2026). Empty with strokes.
+                    "scene_ideas": {"type": "array", "items": tip},
                 },
-                "required": ["principles", "relationships"],
+                "required": ["principles", "relationships", "scene_ideas"],
             },
         },
         "required": ["scene_summary", "scene_type", "suggested_title", "focal_regions", "marks", "plan_read"],
@@ -468,6 +471,11 @@ def analyze(pil_image: Image.Image, sketch, plan: MarksPlan) -> tuple[dict, str]
     )
     raw = raw if isinstance(raw, dict) else {}
     cleaned = clean(raw if plan.marks else {}, plan, media)
+    # No strokes: ideas from the photo, so a sketcher who hasn't outlined
+    # anything still gets a nudge (December 3, 2026). With strokes, tips
+    # build on the strokes only.
+    cleaned["plan_read"]["scene_ideas"] = [] if plan.marks else plan_read.clean_ideas(
+        (raw.get("plan_read") or {}).get("scene_ideas"), media)
     w, h = pil_image.size
     result = {
         "scene_summary": _text(raw.get("scene_summary")),

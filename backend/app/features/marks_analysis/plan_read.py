@@ -70,6 +70,28 @@ def _text(v) -> str:
     return "" if _ID_IN_TEXT.search(t) else t
 
 
+MAX_SCENE_IDEAS = 2
+
+
+def clean_ideas(raw, media: list[str]) -> list[dict]:
+    """Ideas from the photo, for a sketch with no strokes (December 3, 2026):
+    the same checks as tips (word limit, no stroke ids, no medium the
+    sketcher did not pick), at most MAX_SCENE_IDEAS."""
+    allowed = {w + s for k in media for w in MEDIA_NAMES[k].lower().split() for s in ("", "s")}
+    out = []
+    for t in raw or []:
+        if not isinstance(t, dict):
+            continue
+        tip = _text(t.get("tip"))
+        if not tip or _words(tip) > TIP_WORDS or _tools_named(tip) - allowed:
+            continue
+        name = " ".join((_text(t.get("name")) or tip).split()[:TIP_NAME_WORDS])
+        if any(o["name"] == name for o in out):
+            continue
+        out.append({"name": name, "tip": tip})
+    return out[:MAX_SCENE_IDEAS]
+
+
 def clean(raw: dict | None, visible: set[str], media: list[str], stroke_order: list[str],
           area_list: list[list[str]] | None = None) -> dict:
     """

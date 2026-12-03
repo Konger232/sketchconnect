@@ -199,6 +199,8 @@ export default function SketchDetail() {
   const carried = (s.plan_read?.principles || []).filter((p) => p.group !== 'none')
   // The owner's bookmarks: the last choice per tip wins.
   const bookmarked = new Set()
+  // No strokes when the plan was read: ideas from the photo (December 3, 2026).
+  const ideas = viewer === 'owner' && !carried.length ? (s.plan_read?.scene_ideas || []) : []
   for (const c of s.session_choices || []) {
     if (c.key !== 'bookmark') continue
     const k = `${c.principle}:${c.response}`
@@ -473,13 +475,33 @@ export default function SketchDetail() {
       )}
 
       {/* ---- Group 2: The plan ---- */}
-      {reference && (s.marks?.length > 0 || carried.length > 0 || s.plan_short?.length > 0) && (
+      {reference && (s.marks?.length > 0 || carried.length > 0 || s.plan_short?.length > 0 || ideas.length > 0) && (
         <section className="ed-section">
           <h2 className="ed-kicker m-0">The composition plan</h2>
           <div className="grid gap-8 md:grid-cols-2 md:gap-14">
             <PlanImage ref={planImageRef} src={reference} marks={s.marks || []} highlight={lit?.ids || []} />
             <div className="flex flex-col">
-              <h3 className="m-0 font-sans text-lg font-normal">Design principles</h3>
+              {ideas.length > 0 && (
+                <div className="flex flex-col gap-2 pb-4">
+                  <h3 className="m-0 font-sans text-lg font-normal">Ideas from your photo</h3>
+                  <ul className="m-0 flex flex-col gap-1.5 pl-0">
+                    {ideas.map((t) => (
+                      <li key={t.name} className="flex gap-2 text-sm leading-snug">
+                        <span aria-hidden="true">•</span>
+                        <span className="flex-1">{cap(t.tip)}</span>
+                        {bookmarked.has(bookmarkKey('scene', t.name)) && <Icon name="bookmark-filled" size={14} className="mt-0.5 shrink-0" aria-label="Bookmarked" />}
+                      </li>
+                    ))}
+                  </ul>
+                  {!s.final_sketch_url && (
+                    <>
+                      <p className="ed-note m-0">What caught your eye first? Outline it, and ideas will build on it.</p>
+                      <Button variant="editorial" size="sm" className="self-start" onClick={openEdit}>Back to sketching</Button>
+                    </>
+                  )}
+                </div>
+              )}
+              {(carried.length > 0 || !ideas.length) && <h3 className="m-0 font-sans text-lg font-normal">Design principles</h3>}
               {viewer === 'owner' && carried.length > 0 && (
                 <p className="ed-note m-0 pb-2">What the AI read in your strokes. Tap a principle or a tip to see its strokes. Your bookmarked tips are marked.</p>
               )}

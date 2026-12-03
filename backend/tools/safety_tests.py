@@ -692,6 +692,27 @@ def a_server_without_the_key_passes_nothing():
         os.environ["MODERATION_MOCK"] = "true"
         m.DEBUG = old_debug
 
+
+@test
+def ideas_from_the_photo_are_checked_like_tips():
+    from app.features.marks_analysis import plan_read as pr
+    raw = [{"name": "Light", "tip": "What if the two students became the lightest spot?"},
+           {"name": "Ink", "tip": "What if the fountain pen outlined the doorway?"},       # a medium not picked
+           {"name": "Long", "tip": " ".join(["word"] * 30) + "?"},
+           {"name": "Id", "tip": "What if m1 stayed light?"},                               # a stroke id
+           {"name": "Gate", "tip": "Where does the gate sit against the thirds?"},
+           {"name": "Third", "tip": "How many people stand in the doorway?"}]
+    out = pr.clean_ideas(raw, ["pencil"])
+    assert [t["name"] for t in out] == ["Light", "Gate"]   # at most 2, the failing ones dropped
+
+
+@test
+def a_failing_idea_from_the_photo_is_dropped():
+    r = {"marks_analysis": {"cleaned": {"plan_read": {"principles": [], "relationships": [],
+         "scene_ideas": [{"name": "Rude", "tip": INSULT}, {"name": "Ok", "tip": "What if the doorway stayed dark?"}]}}}}
+    with_feedback_scores(scored, lambda: fg.screen_plan(r))
+    assert [t["name"] for t in r["marks_analysis"]["cleaned"]["plan_read"]["scene_ideas"]] == ["Ok"]
+
 if __name__ == "__main__":
     failed = 0
     for fn in TESTS:

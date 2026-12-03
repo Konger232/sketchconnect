@@ -721,6 +721,7 @@ export default function Capture() {
             onHighlight={setHighlightIds}
             onSuggestionChange={setAiSuggestion}
             suggestionTap={suggestionTap}
+            onOutline={locked ? undefined : () => setTool('outline')}
             // An added area comes back as a stroke: the plan now has it.
             onMarksChange={(saved) => {
               // An added area is part of the plan already read: no new tips needed.

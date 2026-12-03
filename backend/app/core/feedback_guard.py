@@ -109,6 +109,8 @@ def screen_plan(result: dict) -> list[str]:
         for t in p.get("tips") or []:
             add(t.get("tip"), lambda t=t: t.__setitem__("_drop", True))
             add(t.get("name"), lambda t=t: t.__setitem__("_drop", True))
+    for t in plan.get("scene_ideas") or []:
+        add(t.get("tip"), lambda t=t: t.__setitem__("_drop", True))
     for rel in plan.get("relationships") or []:
         add(rel.get("why"), lambda rel=rel: rel.__setitem__("why", ""))
         for o in list(rel.get("objects") or []):
@@ -128,6 +130,8 @@ def screen_plan(result: dict) -> list[str]:
         # Codex: no tips left, no lead-in.
         if not p["tips"] and _lead_in(p.get("why")):
             p["why"] = ""
+    if plan.get("scene_ideas"):
+        plan["scene_ideas"] = [t for t in plan["scene_ideas"] if not t.get("_drop")]
     rels = []
     for rel in plan.get("relationships") or []:
         rel["tips"] = [t for t in rel.get("tips") or [] if not t.get("_drop")]

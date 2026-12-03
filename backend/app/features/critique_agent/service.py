@@ -165,6 +165,9 @@ def plan_read_text(sketch: Sketch) -> str:
         for r in rels.get(p["principle"], []):
             line += f". Relationship {r['type']} between {' and '.join(r.get('objects') or [])} ({', '.join(r['mark_ids'])})"
         lines.append(line)
+    ideas = "; ".join(t["tip"] for t in pr.get("scene_ideas") or [])
+    if ideas:
+        lines.append(f"Ideas from the photo (the sketch had no strokes when it was read): {ideas}")
     marked = [f"{c.get('response')}: {c.get('prompt')} ({c.get('principle')})"
               for c in sketch.session_choices or [] if c.get("key") == "bookmark" and c.get("bookmarked")]
     if marked:
