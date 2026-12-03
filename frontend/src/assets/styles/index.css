@@ -129,6 +129,12 @@
     .sc-sheet { max-height: var(--sheet-max-h-dynamic); padding-bottom: env(safe-area-inset-bottom); }
   }
   @media (min-width: 768px) { .sc-sheet { box-shadow: none; } }
+  /* Phone, Capture (December 3, 2026): the panel is a dock under the photo,
+     in the page's flow. Folded: the handle and the tool row, so the photo
+     fills the screen. Open or dragged up: the photo shrinks to what is left
+     (useSheetDrag). */
+  .sc-dock        { @apply max-md:rounded-t-[var(--sheet-radius)] max-md:border-t; box-shadow: var(--sheet-shadow); }
+  @media (min-width: 768px) { .sc-dock { box-shadow: none; } }
   .sc-sheet-handle { @apply flex h-6 w-full shrink-0 items-center justify-center md:hidden; }
   .sc-sheet-handle > span { @apply block h-1 w-10 rounded-full; background: var(--sheet-handle); }
   /* Spacing comes from the --space-* tokens in :root, with tighter values

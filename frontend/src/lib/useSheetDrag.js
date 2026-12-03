@@ -15,8 +15,13 @@ const TOP_GAP = 8
  *
  * Folded, the sheet keeps the handle and the element matching `folded`
  * (the tabs in Edit Sketch, the title in Edit gear).
+ *
+ * A dock (.sc-dock, Capture, December 3, 2026) is the same sheet in the
+ * page's flow instead of over it: dragged up, the photo above shrinks to
+ * fit, the way Instagram's editor does; dragged down, the photo fills the
+ * screen again.
  */
-export function useSheetDrag(open, setOpen, folded = '.sc-tabs') {
+export function useSheetDrag(open, setOpen, folded = '.sc-tabs', options = {}) {
   const ref = useRef(null)
   const drag = useRef(null)
   const dragged = useRef(false) // the last press was a drag, not a tap
@@ -28,9 +33,12 @@ export function useSheetDrag(open, setOpen, folded = '.sc-tabs') {
     const el = ref.current
     const handle = el?.querySelector('.sc-sheet-handle')?.offsetHeight || 24
     const tabs = el?.querySelector(folded)?.offsetHeight || 0
-    return handle + tabs
+    const pad = el ? parseFloat(getComputedStyle(el).paddingBottom) || 0 : 0
+    return handle + tabs + pad
   }
-  const maxHeight = () => window.innerHeight - HEADER - TOP_GAP
+  // options.maxHeight: a dock in the page's flow (Capture) stops short of
+  // the header, so some photo always shows above it.
+  const maxHeight = () => (options.maxHeight ? options.maxHeight() : window.innerHeight - HEADER - TOP_GAP)
 
   const handleProps = {
     onPointerDown(e) {

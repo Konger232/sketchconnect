@@ -14,7 +14,7 @@ import Icon from './Icon'
  * iPad: full screen. Desktop: at most --modal-max-w x --modal-max-h,
  * centred over the --modal-scrim. Page scroll behind it is off while open.
  */
-export default function SketchModal({ title, onClose, onDelete, children }) {
+export default function SketchModal({ title, onClose, onDelete, children, fill = false }) {
   useEffect(() => {
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = '' }
@@ -50,7 +50,9 @@ export default function SketchModal({ title, onClose, onDelete, children }) {
             </button>
           )}
         </div>
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+        {/* fill: the phone page does not scroll; a dock under the photo
+            takes the room it needs and the photo the rest (Capture). */}
+        <div className={`flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden ${fill ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           {children}
         </div>
       </div>
