@@ -23,6 +23,7 @@ import { flushPending } from '../lib/pendingSaves'
 import { notifySketchesChanged } from '../lib/sketchEvents'
 import { shrinkPhoto } from '../lib/shrinkPhoto'
 import { previewUrl } from '../lib/previewUrl'
+import useWakeLock from '../lib/useWakeLock'
 
 /**
  * Capture (design doc, items 56 and 57): every tool at once, in a row,
@@ -97,6 +98,7 @@ export default function Capture() {
   const [opened, setOpened] = useState(() => new Set(['upload']))
   useEffect(() => { setOpened((s) => (s.has(tool) ? s : new Set([...s, tool]))) }, [tool])
   const [sketch, setSketch] = useState(null)
+  useWakeLock() // the screen stays on while Capture is open (item 58)
   const sketchId = sketch?.id || null
   const locked = Boolean(sketch?.final_sketch_url)
   // Editing a plan that was read: the first change to the strokes or the

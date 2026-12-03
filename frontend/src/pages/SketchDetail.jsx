@@ -34,6 +34,7 @@ import StyleCheck from '../components/common/StyleCheck'
 import NameHandle from '../components/common/NameHandle'
 import { handle } from '../lib/people'
 import { sketchDate } from '../lib/sketchDate'
+import useWakeLock from '../lib/useWakeLock'
 
 const NEARBY_M = 300
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '')
@@ -159,6 +160,8 @@ export default function SketchDetail() {
   }, [waiting, sketchId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const viewer = s?.is_owner ? 'owner' : user ? 'member' : 'visitor'
+  // The sketcher works from their own sketch's page: the screen stays on (item 58).
+  useWakeLock(viewer === 'owner')
   const nearbyItems = useMemo(() => nearby.map((n) => ({
     id: n.id,
     title: n.title,
