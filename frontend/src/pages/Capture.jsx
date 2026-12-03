@@ -881,7 +881,7 @@ export default function Capture() {
       {/* Phone: a dock (sc-dock). Drag it up and the photo shrinks to fit;
           down, and the photo fills the screen (December 3, 2026). */}
       <div ref={dock.ref} className={`sc-panel sc-panel-pinned sc-dock ${dockOpen && !dock.className ? 'max-md:h-[50dvh]' : ''} ${dock.className}`} style={dock.style}>
-        <button type="button" className="sc-sheet-handle" aria-label={dockOpen ? 'Show more of the photo' : 'Show the tool'} {...dock.handleProps}><span /></button>
+        <button type="button" className="sc-sheet-handle touch-none" aria-label={dockOpen ? 'Show more of the photo' : 'Show the tool'} {...dock.handleProps}><span /></button>
         <ToolRow tools={tools} active={opening ? null : tool} onPick={(key) => (key === 'upload' ? (pickTool('upload'), pickPhoto()) : pickTool(key))} />
         <div className={dockOpen ? 'contents' : 'contents max-md:hidden'}>{panel}</div>
         <div className="sc-footer sc-footer-pinned md:mt-auto">

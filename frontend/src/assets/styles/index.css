@@ -344,7 +344,7 @@
   --sheet-max-h: 58vh;                   /* open; the photo shows above it */
   --sheet-max-h-dynamic: 58dvh;          /* the same, for browsers with dvh */
   --sheet-radius: 18px;
-  --sheet-handle: #4b5563;
+  --sheet-handle: #6c7a8f;               /* 15% lighter than #4b5563, so it reads as draggable on the dark panels (December 3, 2026) */
   --sheet-shadow: 0 -10px 28px rgba(0, 0, 0, 0.55);
   --panel-w-ipad: 340px;                 /* right panel, >= 768px */
   --panel-w-desktop: 380px;              /* right panel, >= 1024px */
