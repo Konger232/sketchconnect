@@ -134,9 +134,9 @@
      fills the screen. Open or dragged up: the photo shrinks to what is left
      (useSheetDrag). */
   .sc-dock        { @apply max-md:rounded-t-[var(--sheet-radius)] max-md:border-t; box-shadow: var(--sheet-shadow); }
-  /* A dark grey, not the near-black of the right panel, so the dock reads
-     as a panel apart from the black photo stage (December 3, 2026). */
-  @media (max-width: 767.98px) { .sc-dock, .sc-dock .sc-footer-pinned { background: var(--dock-bg); } }
+  /* A dark grey, so the panel reads apart from the black photo stage: the
+     dock on a phone and the right panel on a computer (December 3, 2026). */
+  .sc-dock, .sc-dock .sc-footer-pinned { background: var(--dock-bg); }
   @media (min-width: 768px) { .sc-dock { box-shadow: none; } }
   .sc-sheet-handle { @apply flex h-7 w-full shrink-0 items-center justify-center md:hidden; }
   .sc-sheet-handle > span { @apply block h-1.5 w-14 rounded-full; background: var(--sheet-handle); } /* larger: easier to see and to grab (December 3, 2026) */
@@ -352,7 +352,7 @@
   --panel-w-ipad: 340px;                 /* right panel, >= 768px */
   --panel-w-desktop: 380px;              /* right panel, >= 1024px */
   --panel-bg: #111827;
-  --dock-bg: #1c1f24;                    /* Capture's dock on a phone: dark grey against the black stage */
+  --dock-bg: #1c1f24;                    /* Capture's panel (phone dock, computer right panel): dark grey against the black stage */
   --panel-raised: #1f2937;               /* fields, cards, answer buttons */
   --panel-divider: #1f2937;
   --panel-border: #374151;
