@@ -167,23 +167,22 @@ export function useColorTool({ sketchId, sketch, enabled }) {
     save(shapes, next)
   }
 
-  // Over the photo: the recipe strip at the bottom, the swatches above it.
+  // Over the photo: the swatches. Across the bottom of the stage: the
+  // recipe, so it keeps its width on a small photo (December 3, 2026).
   const overlay = (
-    <>
-      <RecipeStrip selected={sample} paints={paints} onClose={() => setSample(null)} />
-      <SwatchOverlay swatches={swatches} selected={sample} onSelect={setSample}
-        onPlace={placeSwatch} onRemove={(hex) => dropSwatch(hex)} />
-    </>
+    <SwatchOverlay swatches={swatches} selected={sample} onSelect={setSample}
+      onPlace={placeSwatch} onRemove={(hex) => dropSwatch(hex)} />
   )
+  const bar = <RecipeStrip selected={sample} paints={paints} onClose={() => setSample(null)} />
   const panels = (photo) => [
     { key: 'mask', label: 'Gamut mask applied', content: (
       <div className="flex min-h-0 flex-1 flex-col">
-        <MaskedPhoto src={photo} shapes={shapes} overlay={overlay} />
+        <MaskedPhoto src={photo} shapes={shapes} overlay={overlay} bar={bar} />
       </div>
     ) },
     { key: 'sample', label: 'Photo', content: (
       <div className="flex min-h-0 flex-1 flex-col">
-        <SamplePhoto src={photo} onSample={setSample} overlay={overlay} />
+        <SamplePhoto src={photo} onSample={setSample} overlay={overlay} bar={bar} />
       </div>
     ) },
   ]

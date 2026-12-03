@@ -90,7 +90,10 @@ export default StageStrip
 // the panel, inset top and bottom only.
 //   grid     the rule-of-thirds grid over the photo itself (not its box)
 //   onClick  a tap on the photo (the Color tab samples a colour)
-export function StripImage({ src, alt, grid = false, onClick, overlay = null, className = '' }) {
+// bar: laid across the bottom of the stage, not the photo (the recipe):
+// on a small photo, text inside the photo's own box is squeezed into a
+// thin column (December 3, 2026).
+export function StripImage({ src, alt, grid = false, onClick, overlay = null, bar = null, className = '' }) {
   const [imgRef, rect] = usePaintedRect()
   return (
     <div className="relative min-h-0 flex-1">
@@ -102,6 +105,7 @@ export function StripImage({ src, alt, grid = false, onClick, overlay = null, cl
         )}
         {/* Anything laid over the painted photo, e.g. the colour swatches. */}
         {overlay && rect && <div className="pointer-events-none absolute" style={rect}>{overlay}</div>}
+        {bar}
       </div>
     </div>
   )

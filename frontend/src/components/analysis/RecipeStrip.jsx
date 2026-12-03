@@ -31,15 +31,16 @@ export function recipeFor(selected, paints) {
 }
 
 /**
- * How to mix the selected colour, as a strip across the bottom of the photo
+ * How to mix the selected colour, as a strip across the bottom of the stage
  * (design doc, item 37): the colour, and the recipe from the sketcher's
- * paints. Sits inside StripImage's `overlay`.
+ * paints. StripImage's `bar`: the stage's width, not the photo's, so a
+ * small photo on a phone doesn't squeeze it (December 3, 2026).
  */
 export default function RecipeStrip({ selected, paints, onClose }) {
   const r = useMemo(() => (selected ? recipeFor(selected, paints) : null), [selected, paints])
   if (!selected || !r) return null
   return (
-    <div className="pointer-events-auto absolute inset-x-0 bottom-0 flex items-center gap-3 bg-black/60 px-3 py-2.5"
+    <div className="pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex items-center gap-3 bg-black/75 px-3 py-2.5"
       onClick={(e) => e.stopPropagation()}>
       <span className="h-10 w-10 shrink-0 border border-white" style={{ background: selected.hex }} />
       <div className="min-w-0 flex-1">

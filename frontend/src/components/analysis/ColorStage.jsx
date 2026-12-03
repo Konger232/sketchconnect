@@ -43,7 +43,7 @@ export function usePhotoPixels(src) {
  * The reference photo on the Color tab: tap a spot to see its colour on
  * the wheel and the nearest mix in the mask. Laid out as StripImage.
  */
-export function SamplePhoto({ src, onSample, overlay }) {
+export function SamplePhoto({ src, onSample, overlay, bar }) {
   const pixels = usePhotoPixels(src)
   function tap(e) {
     if (!pixels) return
@@ -62,7 +62,7 @@ export function SamplePhoto({ src, onSample, overlay }) {
     onSample({ h: hh, c: s, hex, from: 'photo' })
   }
   return (
-    <StripImage src={src} alt="Reference photo: tap a spot to see its mix" grid onClick={tap} overlay={overlay} className={pixels ? 'cursor-crosshair' : ''} />
+    <StripImage src={src} alt="Reference photo: tap a spot to see its mix" grid onClick={tap} overlay={overlay} bar={bar} className={pixels ? 'cursor-crosshair' : ''} />
   )
 }
 
@@ -73,11 +73,11 @@ export function SamplePhoto({ src, onSample, overlay }) {
  * browser, so it follows the mask as it is dragged; no AI call. It
  * previews the photo, not a painting.
  */
-export function MaskedPhoto({ src, shapes, overlay }) {
+export function MaskedPhoto({ src, shapes, overlay, bar }) {
   const { url, pixels } = useMaskedPhoto(src, shapes)
-  if (url) return <StripImage src={url} alt="The reference photo in your mask's colours" grid overlay={overlay} />
+  if (url) return <StripImage src={url} alt="The reference photo in your mask's colours" grid overlay={overlay} bar={bar} />
   // No mask, or the photo can't be read: the photo as it is.
-  if (!shapes.length || pixels === false) return <StripImage src={src} alt="Reference photo" grid overlay={overlay} />
+  if (!shapes.length || pixels === false) return <StripImage src={src} alt="Reference photo" grid overlay={overlay} bar={bar} />
   return (
     <div className="flex min-h-[40vh] flex-1 items-center justify-center">
       <p className="animate-pulse px-6 py-16 text-center text-md text-sc-text3">
