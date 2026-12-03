@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import Button from '../components/common/Button'
+import Icon from '../components/common/Icon'
 import ConfirmDialog from '../components/common/ConfirmDialog'
 import SketchModal from '../components/common/SketchModal'
 import PhotoDropzone from '../components/common/PhotoDropzone'
@@ -12,6 +13,7 @@ import { useCropFrame } from '../components/analysis/useCropFrame'
 import { useColorTool, useValueTool } from '../components/analysis/useStudyTools'
 import StageStrip from '../components/analysis/StageStrip'
 import Dock from '../components/common/Dock'
+import UploadSketchModal from '../components/common/UploadSketchModal'
 import RuleOfThirdsGrid from '../components/analysis/RuleOfThirdsGrid'
 import ValuePanel from '../components/analysis/ValuePanel'
 import ColorPanel from '../components/analysis/ColorPanel'
@@ -459,11 +461,14 @@ export default function Capture() {
   const [reading, setReading] = useState(false)
   const readKeyRef = useRef(null)
   const planKey = JSON.stringify([marksKey, crop.frame(), media])
-  async function readPlan() {
-    if (!(await flushAll())) return false
+  function readForm() {
     const form = new FormData()
     form.append('media', media.join(','))
-    const { data } = await api.post(`/api/sketches/${sketchId}/read-plan`, form)
+    return form
+  }
+  async function readPlan() {
+    if (!(await flushAll())) return false
+    const { data } = await api.post(`/api/sketches/${sketchId}/read-plan`, readForm())
     readKeyRef.current = planKey
     setSketch((prev) => ({ ...prev, plan_status: data.plan_status }))
     return true
@@ -516,8 +521,8 @@ export default function Capture() {
   }
 
   // A first photo kept for lack of connection makes a new sketch when it
-  // goes up. Done and close then carry on once that sketch is loaded.
-  const afterUploadRef = useRef(null) // 'done' | 'close'
+  // goes up. Upload sketch and close then carry on once that sketch is loaded.
+  const afterUploadRef = useRef(null) // 'upload' | 'close'
   async function sendKeptPhoto(then) {
     const id = await sendPhoto(pendingPhoto)
     if (id && id !== sketchId) afterUploadRef.current = then
@@ -527,35 +532,66 @@ export default function Capture() {
     const then = afterUploadRef.current
     if (!then || !sketchId) return
     afterUploadRef.current = null
-    if (then === 'done') handleDone()
+    if (then === 'upload') handleUpload()
     else requestClose()
   }, [sketchId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Done: everything saves, the read starts, and the sketch opens: go sketch.
-  async function handleDone() {
-    // The phone knows it is offline: say so at once instead of trying each
-    // save in turn (November 29, 2026). A connection that is up but not
-    // working still fails at the first save.
+  // The plan as it is now has not been read (or never was). Upload sketch,
+  // Close and Get ideas use it.
+  const planStale = !locked && readKeyRef.current !== planKey
+
+  // Upload sketch (December 3, 2026; was Done): the end of the work here is
+  // the sketch, not the plan. Everything saves, the photo's check must have
+  // passed, and Upload sketch opens over Capture. Saved uploads go to the
+  // sketch page. The plan is read when the sketcher asks (Get ideas) or
+  // leaves, not here; a final reads a plan never read before its critique
+  // (the server's safety net).
+  const [uploadOpen, setUploadOpen] = useState(false)
+  async function handleUpload() {
+    // The phone knows it is offline: say so at once (November 29, 2026).
     if (!navigator.onLine) { setError(OFFLINE_MESSAGE); return }
     setReading(true)
     setError(null)
     leaveAnywayRef.current = false
     try {
       if (pendingPhoto) {
-        const id = await sendKeptPhoto('done')
+        const id = await sendKeptPhoto('upload')
         if (!id || id !== sketchId) return // failed, or carries on once the new sketch loads
       }
-      // After the final, only the details can change: nothing to read.
-      if (!(await (locked ? flushLocked() : readPlan()))) {
+      if (!(await (locked ? flushLocked() : flushAll()))) {
         setError(saveFailed(null))
         return
       }
-      notifySketchesChanged()
-      navigate(`/sketches/${sketchId}`, { replace: true })
+      if (!locked) await api.post(`/api/sketches/${sketchId}/photo-check`)
+      setUploadOpen(true)
     } catch (err) {
       if (!photoRemoved(err)) setError(saveFailed(err))
     } finally {
       setReading(false)
+    }
+  }
+  function afterUpload() {
+    setUploadOpen(false)
+    // A progress sketch leaves the plan open: read it on the way out if it
+    // changed. A final locks it; the server reads it before the critique.
+    if (planStale) api.post(`/api/sketches/${sketchId}/read-plan`, readForm()).catch(() => {})
+    notifySketchesChanged()
+    navigate(`/sketches/${sketchId}`, { replace: true })
+  }
+
+  // Get ideas, in Tips (December 3, 2026): the plan as it is now is read
+  // while the sketcher stays here. Only when asked, or on the way out.
+  const [asking, setAsking] = useState(false)
+  async function getIdeas() {
+    if (!navigator.onLine) { setError(OFFLINE_MESSAGE); return }
+    setAsking(true)
+    setError(null)
+    try {
+      if (!(await readPlan())) setError(saveFailed(null))
+    } catch (err) {
+      if (!photoRemoved(err)) setError(saveFailed(err))
+    } finally {
+      setAsking(false)
     }
   }
 
@@ -577,9 +613,10 @@ export default function Capture() {
     }
   })
 
-  // Only Done reads the plan (November 27, 2026). Opening Tips used to
-  // start a read too, and the sketcher could change the plan while it ran.
-  // Done saves everything first, so it always reads the plan as it is.
+  // The plan is read when the sketcher asks (Get ideas) or leaves with a
+  // plan not yet read (December 3, 2026; only Done read it before). Never
+  // while they draw: opening Tips reads nothing. Each read saves everything
+  // first, so it reads the plan as it is.
 
   // Tips: check back while the plan is being read.
   const planStatus = sketch?.plan_status
@@ -642,8 +679,13 @@ export default function Capture() {
         else if (id !== sketchId) return // carries on once the new sketch loads
       }
       if (!failure && !(await (locked ? flushLocked() : flushAll()))) failure = { err: null }
-      // The same photo check as Done: a refused photo is not kept.
-      if (!failure && !locked) await api.post(`/api/sketches/${sketchId}/photo-check`)
+      // Leaving: a plan not read as it is now is read in the background
+      // (the read runs the photo check first); otherwise just the check.
+      // A refused photo is not kept.
+      if (!failure && !locked) {
+        if (planStale) await api.post(`/api/sketches/${sketchId}/read-plan`, readForm())
+        else await api.post(`/api/sketches/${sketchId}/photo-check`)
+      }
     } catch (err) {
       if (photoRemoved(err)) { setClosing(false); return }
       failure = { err }
@@ -719,16 +761,27 @@ export default function Capture() {
       />
     )
   } else if (tool === 'tips') {
+    const ideasButton = (label) => (
+      <Button variant="secondaryOnDark" className="self-start" onClick={getIdeas} disabled={!sketchId || asking || reading}>
+        <span className="flex items-center gap-2"><Icon name="sparkle" size={16} />{label}</span>
+      </Button>
+    )
     panel = (
       <div className="sc-panel-body">
-        {planStatus === 'pending' ? (
-          <p className="sc-body animate-pulse">Reading your plan. Your tips will be ready in a few seconds.</p>
+        {planStatus === 'pending' || asking ? (
+          <p className="sc-body animate-pulse">Looking at what you've drawn. Ideas in a few seconds.</p>
         ) : planStatus === 'failed' ? (
-          <p className="sc-body">The tips could not be made this time. Tap Done to try again.</p>
+          <>
+            <p className="sc-body">The ideas could not be made this time.</p>
+            {ideasButton('Get ideas')}
+          </>
         ) : sketch?.plan_read ? (
           <>
-            {!locked && readKeyRef.current !== planKey && (
-              <p className="sc-body mb-4 text-sc-text3">You changed your plan. Tap Done for new tips.</p>
+            {planStale && (
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <p className="sc-body m-0 text-sc-text3">From your earlier strokes.</p>
+                {ideasButton('Fresh ideas')}
+              </div>
             )}
             <AIGuidance
             sketchId={sketchId}
@@ -750,8 +803,13 @@ export default function Capture() {
             }}
             />
           </>
+        ) : locked ? (
+          <p className="sc-body">No ideas were made for this sketch.</p>
         ) : (
-          <p className="sc-body">Tap Done when your plan is ready. Your tips will be on the sketch page in a few seconds.</p>
+          <>
+            <p className="sc-body">Ideas build on what you outline, or on the photo if you haven't yet. Ask whenever you like.</p>
+            {ideasButton('Get ideas')}
+          </>
         )}
       </div>
     )
@@ -886,13 +944,17 @@ export default function Capture() {
           {/* Everything saves as you go. Delete is the trash can, top right.
               An error sits here, beside Done, where it is always in view. */}
           {error && <p role="alert" className="mr-auto text-sm leading-snug text-accent">{error}</p>}
-          <Button variant="action" onClick={handleDone} disabled={(!sketchId && !pendingPhoto) || uploading || reading}>
-            {reading ? 'Saving…' : 'Done'}
+          <Button variant="action" onClick={handleUpload} disabled={(!sketchId && !pendingPhoto) || uploading || reading}>
+            {reading ? 'Saving…' : 'Upload sketch'}
           </Button>
         </div>
         )}>
         {panel}
       </Dock>
+      {uploadOpen && sketch && (
+        <UploadSketchModal sketch={{ ...sketch, uploads: sketch.uploads || [] }}
+          onClose={() => setUploadOpen(false)} onDone={afterUpload} />
+      )}
     </SketchModal>
   )
 }

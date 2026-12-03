@@ -16,7 +16,9 @@ final_sketch.md sentence per attached image. Starting
 the call, running it in the background and the HTTP route stay in
 features/critique_agent/router.py.
 """
+import asyncio
 import json
+import logging
 import math
 from pathlib import Path
 
@@ -38,6 +40,8 @@ from app.core.gemini_service import call_gemini_json
 from app.core import content_guard, feedback_guard, storage
 from app.features.scene_analysis import question_bank
 from config import STYLES
+
+logger = logging.getLogger(__name__)
 
 PROMPTS = Path(__file__).parent / "prompts"
 
@@ -281,8 +285,28 @@ def voice_notes_text(db: Session, sketch: Sketch) -> str:
     return "\n".join(lines) if lines else "none shared"
 
 
+def read_plan_first(db: Session, sketch: Sketch) -> None:
+    """The safety net (December 3, 2026): Capture reads the plan only when
+    the sketcher asks (Get ideas) or leaves, so a final can arrive with a
+    plan never read as it stands. Read it now, so the critique has the
+    plan read (and a sketch with no strokes its ideas from the photo).
+    A failed read is logged; the critique goes on without it."""
+    from app.features.marks_analysis import service as plan_service
+    from app.features.marks_analysis.router import read_now
+    if not sketch.reference_image_url:
+        return
+    if (sketch.cached_scene_analysis or {}).get("fingerprint") == plan_service.fingerprint(sketch):
+        return
+    try:
+        asyncio.run(read_now(db, sketch))  # in the critique's own thread: no loop running here
+    except Exception:
+        logger.exception("Plan read before the critique failed for sketch %s", sketch.id)
+        db.rollback()
+
+
 def run_critique(db: Session, sketch: Sketch) -> None:
     """Build the journey from the database, call Gemini, store the result."""
+    read_plan_first(db, sketch)
     result, final_image = critique_call(db, sketch)
     _save(db, sketch, result, final_image)
 
