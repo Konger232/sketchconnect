@@ -241,6 +241,10 @@ export default function Capture() {
   function showPhoto(job) {
     if (job.replacing) startOver()
     setPreview((old) => { if (old && old !== job.url) URL.revokeObjectURL(old); return job.url })
+    // A new photo opens in Crop: the rule-of-thirds grid is on it at once,
+    // and framing the subject is usually the first move (user test,
+    // December 3, 2026). Crop works while the photo uploads.
+    pickTool('crop')
   }
 
   // Returns the saved sketch's id, or null when the photo did not go up.
