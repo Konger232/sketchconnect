@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import Button from '../components/common/Button'
 import Icon from '../components/common/Icon'
@@ -63,15 +63,24 @@ const STAGE_HINTS = {
   outline: 'Outline the shapes and edges you care about',
 }
 
+// The one-line nudges toward the tools (December 3, 2026), each shown once
+// per device (localStorage), for a first-time sketcher.
+const NUDGES = {
+  outline: 'Next, try Outline: circle what caught your eye.',
+  value: 'Curious about the light? Value shows the darks and lights.',
+  tips: 'Tips has ideas whenever you want them.',
+}
+const NUDGES_SEEN = 'sc.nudges.seen'
+
 // The tools whose panel needs room on a phone: picking one opens the dock.
 const DOCK_TOOLS = new Set(['color', 'value', 'tips', 'details'])
 
 const TOOLS = [
-  { key: 'upload', label: 'Capture the scene', icon: 'capture' },
+  { key: 'upload', label: 'Capture the scene', short: 'Photo', icon: 'capture' },
   { key: 'crop', label: 'Crop', icon: 'crop' },
   { key: 'outline', label: 'Outline', icon: 'pen' },
   { key: 'color', label: 'Color', icon: 'palette' },
-  { key: 'value', label: 'Value Study', icon: 'value-tiles' },
+  { key: 'value', label: 'Value Study', short: 'Value', icon: 'value-tiles' },
   { key: 'tips', label: 'Tips', icon: 'sparkle' },
   // Details and everything else: the title, location, notes, media, sharing.
   { key: 'details', label: 'More' },
@@ -724,12 +733,51 @@ export default function Capture() {
   // ===== RENDER =====
   // Before a photo, only Upload. Every tool lights up as soon as a photo
   // is picked, while it uploads.
+  // ===== NUDGES (user test, December 3, 2026) =====
+  // A first-time sketcher gets at most three one-line nudges toward the
+  // tools, in the hint bubble over the photo, each once per device and
+  // only for a tool not opened yet. Any tap, or 8 seconds, puts it away.
+  const [nudge, setNudge] = useState(null)
+  const showNudge = useCallback((key) => {
+    let seen = []
+    try { seen = JSON.parse(localStorage.getItem(NUDGES_SEEN) || '[]') } catch { /* storage off */ }
+    if (seen.includes(key) || opened.has(key) || locked) return
+    try { localStorage.setItem(NUDGES_SEEN, JSON.stringify([...seen, key])) } catch { /* storage off */ }
+    setNudge(NUDGES[key])
+  }, [opened, locked])
+  useEffect(() => {
+    if (!nudge) return undefined
+    const away = () => setNudge(null)
+    const t = setTimeout(away, 8000)
+    window.addEventListener('pointerdown', away, { once: true })
+    return () => { clearTimeout(t); window.removeEventListener('pointerdown', away) }
+  }, [nudge])
+  // After the first crop: Outline.
+  const prevToolRef = useRef(tool)
+  useEffect(() => {
+    if (prevToolRef.current === 'crop' && tool !== 'crop' && tool !== 'outline') showNudge('outline')
+    prevToolRef.current = tool
+  }, [tool]) // eslint-disable-line react-hooks/exhaustive-deps
+  // After the first strokes: Value.
+  const hasStrokes = drawing.marks.length > 0
+  useEffect(() => {
+    if (!hasStrokes || tool !== 'outline') return undefined
+    const t = setTimeout(() => showNudge('value'), 2500)
+    return () => clearTimeout(t)
+  }, [hasStrokes]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A few minutes in: Tips.
+  useEffect(() => {
+    if (!preview) return undefined
+    const t = setTimeout(() => showNudge('tips'), 3 * 60 * 1000)
+    return () => clearTimeout(t)
+  }, [Boolean(preview)]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const tools = TOOLS.map((t) => {
     const disabled = opening || (t.key !== 'upload' && !preview) || (locked && PLAN_TOOLS.includes(t.key))
     return { ...t, disabled, dot: !disabled && !opened.has(t.key) }
   })
   const studyTool = tool === 'value' || tool === 'color' ? tool : null
-  const hint = tool === 'upload' && uploading ? 'Saving your photo…' : STAGE_HINTS[tool]
+  const hint = nudge || (tool === 'upload' && uploading ? 'Saving your photo…' : STAGE_HINTS[tool])
 
   let panel = null
   // Upload, Crop and Outline: their instruction is over the photo, and
@@ -928,7 +976,7 @@ export default function Capture() {
         )}
 
         {preview && hint && (
-          <p className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-[10px] border-[1.5px] border-sc-rail-border bg-sc-rail px-3 py-2 text-base font-medium">
+          <p className={`pointer-events-none absolute left-1/2 top-3 w-max max-w-[calc(100%-24px)] -translate-x-1/2 rounded-[10px] border-[1.5px] bg-sc-rail px-3 py-2 text-center text-base font-medium ${nudge ? 'border-sc-guide' : 'border-sc-rail-border'}`}>
             {hint}
           </p>
         )}
