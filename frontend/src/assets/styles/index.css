@@ -148,6 +148,14 @@
     .sc-fill .sc-strip-img { height: 100%; max-height: none; }
   }
   @media (min-width: 768px) { .sc-dock { box-shadow: none; } }
+  /* Phone: no text field under 16px (December 3, 2026). Safari and Chrome on
+     iPhone zoom the page into a smaller field when it is tapped, and the
+     page stays zoomed: the side margins look uneven and panels look cut. */
+  @media (max-width: 767.98px) {
+    input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select {
+      font-size: max(16px, 1em);
+    }
+  }
   .sc-sheet-handle { @apply flex h-7 w-full shrink-0 items-center justify-center md:hidden; }
   .sc-sheet-handle > span { @apply block h-1.5 w-14 rounded-full; background: var(--sheet-handle); } /* larger: easier to see and to grab (December 3, 2026) */
   /* Spacing comes from the --space-* tokens in :root, with tighter values

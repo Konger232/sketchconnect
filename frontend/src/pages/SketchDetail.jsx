@@ -384,13 +384,21 @@ export default function SketchDetail() {
           )}
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
+          {/* Like, Edit and Upload sketch on one row, also on a phone
+              (December 3, 2026): tighter there, each with its icon. */}
+          <div className="flex flex-nowrap items-center gap-2 max-md:gap-1.5">
           {shared && likeButton}
-          {viewer === 'owner' && <Button variant="editorial" onClick={openEdit}>Edit</Button>}
           {viewer === 'owner' && (
-            <Button variant={shared ? 'editorial' : 'editorialSolid'} onClick={() => setUploading({})}>
-              <Icon name="plus" size={15} /> Upload sketch
+            <Button variant="editorial" onClick={openEdit} className="max-md:!px-3 max-md:!tracking-[0.06em]">
+              <Icon name="edit" size={15} /> Edit
             </Button>
           )}
+          {viewer === 'owner' && (
+            <Button variant={shared ? 'editorial' : 'editorialSolid'} onClick={() => setUploading({})} className="max-md:!px-3 max-md:!tracking-[0.06em]">
+              <Icon name="plus" size={15} /> Upload<span className="max-[399px]:hidden">sketch</span>
+            </Button>
+          )}
+          </div>
           {viewer === 'owner' && final && (
             <ShareButtons link={pageUrl} captions={sketchCaptions(s, pageUrl)} makeFiles={makeShareFiles} title={s.title} />
           )}
