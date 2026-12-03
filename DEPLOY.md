@@ -119,7 +119,8 @@ Why these settings:
 - `--no-cpu-throttling`: the critique runs in the background after the upload
   answers. Without this, Cloud Run nearly stops the CPU once the answer is sent.
 - `--max-instances 1`: one server, so its caches never disagree.
-- `--min-instances 0`: no cost when nobody uses it. The first visit after a
+- `--min-instances 0`: no cost when nobody uses it (for testing and reviews,
+  set it to 1: step 6). The first visit after a
   quiet spell waits about 10 seconds. For the committee's review week, set it
   to 1 (step 6).
 - `.dockerignore` keeps `.env` and `uploads/` out of the image.
@@ -319,14 +320,31 @@ Cloud Run > sketchconnect-api > Logs.
 - Backend changes, from `backend`: `gcloud run deploy sketchconnect-api --source . --region asia-northeast1` (the short command in step 2, never the first-deploy one). Then open `/health` and look for `"schema": "ok"`.
 - Frontend changes, from `frontend`: `npm run build` then
   `npx firebase-tools deploy --only hosting --project PROJECT_ID`.
-- Review week, no waiting on first visit (costs while on):
+- **One server always on, for user testing, advisor reviews and presentations.**
+  With 0 (the default, no cost while idle) the first visit after a quiet spell
+  waits about 10 seconds while Cloud Run starts a server: testers saw slow
+  pages (user test, December 3, 2026). With 1, a server stays running and
+  every page answers at once. It is billed while idle too, more so with
+  `--no-cpu-throttling`: check the Cloud Run line in Billing a day after.
+  It takes effect in under a minute, needs no redeploy, and stays through
+  later deploys. Any folder:
 
   ```
   gcloud run services update sketchconnect-api --region asia-northeast1 --min-instances 1
   ```
 
-  Afterwards, set it back to 0.
+  **On since December 3, 2026, through the advisor review and the
+  presentation.** Afterwards, set it back to 0:
+
+  ```
+  gcloud run services update sketchconnect-api --region asia-northeast1 --min-instances 0
+  ```
+
+  Check which is on: `gcloud run services describe sketchconnect-api --region asia-northeast1 --format="value(spec.template.metadata.annotations)"`
+  shows `autoscaling.knative.dev/minScale` (no entry means 0).
 - Set a budget alert in Billing > Budgets & alerts, for example US$20 a month.
+  With one server always on, raise it (US$60, say) so the alert means
+  something unusual, not the warm server.
 - The older Cloud Run service from the first prototype can be deleted once
   this one works.
 
