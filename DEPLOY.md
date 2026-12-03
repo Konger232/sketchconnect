@@ -119,10 +119,9 @@ Why these settings:
 - `--no-cpu-throttling`: the critique runs in the background after the upload
   answers. Without this, Cloud Run nearly stops the CPU once the answer is sent.
 - `--max-instances 1`: one server, so its caches never disagree.
-- `--min-instances 0`: no cost when nobody uses it (for testing and reviews,
-  set it to 1: step 6). The first visit after a
-  quiet spell waits about 10 seconds. For the committee's review week, set it
-  to 1 (step 6).
+- `--min-instances 0`: no cost when nobody uses it. The first visit after a
+  quiet spell waits about 10 seconds. For user testing, advisor reviews and
+  presentations, set it to 1 (step 6).
 - `.dockerignore` keeps `.env` and `uploads/` out of the image.
 
 **Every deploy after that:**
