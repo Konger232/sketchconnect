@@ -70,6 +70,26 @@ def _notes_text(s: Sketch, viewer_id: str | None) -> str | None:
     return s.field_notes if (s.notes_shared or (viewer_id and viewer_id == s.sketcher_id)) else None
 
 
+def _shared_feedback(db: Session, sketch: Sketch) -> dict | None:
+    """The AI's latest feedback on the final, for others to read, when the
+    sketcher shares it (sketches.feedback_shared, December 3, 2026). The
+    critique and the principle rows only: no evidence labels, no trace."""
+    if not sketch.feedback_shared or not sketch.final_sketch_url or sketch.critique_status == "pending":
+        return None
+    c = (db.query(CritiqueResponse)
+         .filter(CritiqueResponse.sketch_id == sketch.id)
+         .order_by(CritiqueResponse.created_at.desc())
+         .first())
+    if c is None:
+        return None
+    trace = c.decision_trace or {}
+    rows = lambda key: [{"principle": r.get("principle"), "observation": r.get("observation")}
+                        for r in (trace.get(key) or []) if isinstance(r, dict)]
+    return {"critique": c.critique,
+            "decision_trace": {"habits": rows("habits"), "opportunities": rows("opportunities")},
+            "created_at": c.created_at}
+
+
 def _sketch_to_dict(s: Sketch, latest_critique: str | None = None, viewer_id: str | None = None) -> dict:
     """viewer_id: who is asking; None is the sketcher themselves (the owner
     routes)."""
@@ -84,6 +104,7 @@ def _sketch_to_dict(s: Sketch, latest_critique: str | None = None, viewer_id: st
         "title": s.title,
         "field_notes": _notes_text(s, s.sketcher_id if viewer_id is None else viewer_id),
         "notes_shared": bool(s.notes_shared),
+        "feedback_shared": bool(s.feedback_shared),
         # Inside the sketcher's home area: others see no location (share
         # captions leave the place out too).
         "location_hidden": bool(s.location_hidden),
@@ -133,7 +154,7 @@ CARD_COLUMNS = (
     Sketch.id, Sketch.sketcher_id, Sketch.title, Sketch.field_notes, Sketch.style, Sketch.scene_type,
     Sketch.reference_image_url, Sketch.final_sketch_url, Sketch.location, Sketch.location_label,
     Sketch.captured_at, Sketch.created_at, Sketch.visibility, Sketch.glazed, Sketch.final_at,
-    Sketch.notes_shared, Sketch.event_id, Sketch.location_hidden,
+    Sketch.notes_shared, Sketch.feedback_shared, Sketch.event_id, Sketch.location_hidden,
 )
 
 # A sketch's date (October 30, 2026): once completed, when its final was
@@ -485,6 +506,8 @@ async def update_sketch(
         sketch.field_notes = body.field_notes
     if body.notes_shared is not None:
         sketch.notes_shared = body.notes_shared
+    if body.feedback_shared is not None:
+        sketch.feedback_shared = body.feedback_shared
     if "location" in body.model_fields_set:
         if body.location is None:
             sketch.location = None
@@ -1821,6 +1844,7 @@ async def get_sketch(
         data["media"] = media_of(sketch)  # saved as picked, not the last read's copy
         data["uploads"] = uploads_to_list(sketch, _uploads(db, sketch.id))
         data["place"] = _place_of(db, sketch, sketcher_id)
+        data["feedback"] = _shared_feedback(db, sketch)
         return attach_events(db, [data])[0]
 
     critiques = (

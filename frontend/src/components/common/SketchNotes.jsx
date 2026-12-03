@@ -91,18 +91,25 @@ export function useSketchNotes(sketchId) {
   return { notes, forCoach, saving, error, upload, remove, toggleCoach, replace }
 }
 
-/** The share switch, saved at once. Returns [shared, setShared]. */
-export function useNotesShared(sketchId, initial) {
+/** A sketch's share switch (notes_shared, feedback_shared), saved at once.
+ *  Returns [shared, setShared]. */
+export function useShareSwitch(sketchId, field, initial, onSaved) {
   const [shared, setShared] = useState(Boolean(initial))
   useEffect(() => { setShared(Boolean(initial)) }, [initial])
   async function save(on) {
     setShared(on)
     try {
-      const { data } = await api.put(`/api/sketches/${sketchId}`, { notes_shared: on })
-      setShared(Boolean(data.notes_shared))
+      const { data } = await api.put(`/api/sketches/${sketchId}`, { [field]: on })
+      setShared(Boolean(data[field]))
+      onSaved?.(Boolean(data[field]))
     } catch { setShared(!on) }
   }
   return [shared, save]
+}
+
+/** The notes' share switch. */
+export function useNotesShared(sketchId, initial) {
+  return useShareSwitch(sketchId, 'notes_shared', initial)
 }
 
 /** How a note came in. */

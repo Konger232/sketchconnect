@@ -785,3 +785,18 @@ begin
 end $$;
 alter table sketches drop column if exists persona_id;
 drop table if exists personas;
+
+-- The AI's feedback is shared by default (December 3, 2026). Others who can
+-- see the sketch read the critique; the sketcher can keep it private.
+-- Sketches that already have feedback were promised it stayed private, so
+-- they start private. Safe to run again: the update only runs when the
+-- column is first added.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_name = 'sketches' and column_name = 'feedback_shared') then
+    alter table sketches add column feedback_shared boolean not null default true;
+    update sketches set feedback_shared = false
+    where id in (select distinct sketch_id from critique_responses);
+  end if;
+end $$;

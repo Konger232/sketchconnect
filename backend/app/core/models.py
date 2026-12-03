@@ -121,6 +121,9 @@ class Sketch(Base):
     # Others see the field notes (typed, and the voice notes' text, never the
     # recordings) only when this is on. Off by default (November 20, 2026).
     notes_shared = Column(Boolean, nullable=False, default=False, server_default="false")
+    # Others see the AI's feedback on the final unless the sketcher keeps it
+    # private. On by default (December 3, 2026).
+    feedback_shared = Column(Boolean, nullable=False, default=True, server_default="true")
     # Inside the sketcher's home area: the location is hidden from everyone
     # else (app/core/home_area.py, November 25, 2026).
     location_hidden = Column(Boolean, nullable=False, default=False, server_default="false")

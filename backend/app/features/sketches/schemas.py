@@ -39,6 +39,7 @@ class SketchUpdateRequest(BaseModel):
     # Share the field notes (typed, and the voice notes' text) with whoever
     # can see the sketch. Off by default (November 20, 2026).
     notes_shared: Optional[bool] = None
+    feedback_shared: Optional[bool] = None
     # The sketcher's answer to the coach's style (item 39): True agreed,
     # False picked another (sent with `style`).
     style_confirmed: Optional[bool] = None

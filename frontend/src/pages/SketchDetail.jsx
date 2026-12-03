@@ -195,7 +195,8 @@ export default function SketchDetail() {
   const when = sketchDate(s)
   const scenePaints = (s.palettes?.scene || []).map(paintById).filter(Boolean)
   const sketchPaints = (s.palettes?.sketch || []).map(paintById).filter(Boolean)
-  const latestCritique = viewer === 'owner' ? s.critiques?.[s.critiques.length - 1] : null
+  // Others read the feedback only when the owner shares it (December 3, 2026).
+  const latestCritique = viewer === 'owner' ? s.critiques?.[s.critiques.length - 1] : s.feedback
   const carried = (s.plan_read?.principles || []).filter((p) => p.group !== 'none')
   // The owner's bookmarks: the last choice per tip wins.
   const bookmarked = new Set()
@@ -432,7 +433,7 @@ export default function SketchDetail() {
         <RightsNote name={s.owner?.display_name || s.owner?.username} />
         {viewer === 'owner' && (
           <p className="m-0 text-xs text-ink/70">
-            {shared ? 'Only you see this: feedback and bookmarks stay private.' : 'Only you see this sketch. Upload your final sketch to share it and get feedback.'}
+            {shared ? (s.feedback_shared ? 'Only you see your bookmarks. Others can read the AI feedback.' : 'Only you see this: feedback and bookmarks stay private.') : 'Only you see this sketch. Upload your final sketch to share it and get feedback.'}
           </p>
         )}
       </section>
@@ -645,7 +646,10 @@ export default function SketchDetail() {
                     <Button variant="editorial" size="sm" onClick={retryFeedback}>Try again</Button>
                   </div>
                 )}
-                {!critiquePending && final && latestCritique && <FeedbackBlock critique={latestCritique} />}
+                {!critiquePending && final && latestCritique && (
+                  <FeedbackBlock critique={latestCritique} sketch={viewer === 'owner' ? s : undefined}
+                    onChange={(patch) => setS((prev) => ({ ...prev, ...patch }))} />
+                )}
                 {/* The coach's style, for the owner to agree with or change (item 39). */}
                 {viewer === 'owner' && !critiquePending && final && (
                   <StyleCheck sketch={s} onChange={(patch) => setS((prev) => ({ ...prev, ...patch }))} />
