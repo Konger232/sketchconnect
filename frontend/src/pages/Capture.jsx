@@ -976,7 +976,7 @@ export default function Capture() {
         )}
 
         {preview && hint && (
-          <p className={`pointer-events-none absolute left-1/2 top-3 w-max max-w-[calc(100%-24px)] -translate-x-1/2 rounded-[10px] border-[1.5px] bg-sc-rail px-3 py-2 text-center text-base font-medium ${nudge ? 'border-sc-guide' : 'border-sc-rail-border'}`}>
+          <p className={`pointer-events-none absolute left-1/2 top-3 w-max max-w-[calc(100%-24px)] -translate-x-1/2 rounded-[10px] border-[1.5px] bg-sc-rail px-3 py-2 text-center text-base font-medium ${nudge ? 'border-white/30' : 'border-sc-rail-border'}`}>
             {hint}
           </p>
         )}
