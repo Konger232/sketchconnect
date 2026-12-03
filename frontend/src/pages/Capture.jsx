@@ -11,6 +11,7 @@ import { DEFAULT_MARK_COLOR, DEFAULT_MARK_SIZE, MarkRail, MarksLayer, useMarkDra
 import { useCropFrame } from '../components/analysis/useCropFrame'
 import { useColorTool, useValueTool } from '../components/analysis/useStudyTools'
 import StageStrip from '../components/analysis/StageStrip'
+import Dock from '../components/common/Dock'
 import RuleOfThirdsGrid from '../components/analysis/RuleOfThirdsGrid'
 import ValuePanel from '../components/analysis/ValuePanel'
 import ColorPanel from '../components/analysis/ColorPanel'
@@ -25,7 +26,6 @@ import { notifySketchesChanged } from '../lib/sketchEvents'
 import { shrinkPhoto } from '../lib/shrinkPhoto'
 import { previewUrl } from '../lib/previewUrl'
 import useWakeLock from '../lib/useWakeLock'
-import { useSheetDrag } from '../lib/useSheetDrag'
 
 /**
  * Capture (design doc, items 56 and 57): every tool at once, in a row,
@@ -98,12 +98,10 @@ export default function Capture() {
   const editing = Boolean(openId)
 
   const [tool, setTool] = useState('upload')
-  // Phone: the dock under the photo (useSheetDrag). Folded, the photo fills
+  // Phone: the Dock under the photo. Folded, the photo fills
   // the screen for sketching; the tools that need room open it, the ones
   // used on the photo (Crop, Outline) fold it (December 3, 2026).
   const [dockOpen, setDockOpen] = useState(false)
-  const dock = useSheetDrag(dockOpen, setDockOpen, '[role=toolbar]',
-    { maxHeight: () => window.innerHeight - 44 - 160 }) // keep 160 px of photo
   function pickTool(key) {
     setTool(key)
     setDockOpen(DOCK_TOOLS.has(key))
@@ -878,13 +876,12 @@ export default function Capture() {
       </div>
 
       {/* ===== RIGHT: TOOLS ===== */}
-      {/* Phone: a dock (sc-dock). Drag it up and the photo shrinks to fit;
-          down, and the photo fills the screen (December 3, 2026). */}
-      <div ref={dock.ref} className={`sc-panel sc-panel-pinned sc-dock ${dockOpen && !dock.className ? 'max-md:h-[50dvh]' : ''} ${dock.className}`} style={dock.style}>
-        <button type="button" className="sc-sheet-handle touch-none" aria-label={dockOpen ? 'Show more of the photo' : 'Show the tool'} {...dock.handleProps}><span /></button>
-        <ToolRow tools={tools} active={opening ? null : tool} onPick={(key) => (key === 'upload' ? (pickTool('upload'), pickPhoto()) : pickTool(key))} />
-        <div className={dockOpen ? 'contents' : 'contents max-md:hidden'}>{panel}</div>
-        <div className="sc-footer sc-footer-pinned md:mt-auto">
+      {/* Phone: a Dock under the photo. Drag it up and the photo shrinks to
+          fit; down, and the photo fills the screen (December 3, 2026). */}
+      <Dock open={dockOpen} setOpen={setDockOpen} className="sc-panel-pinned" label="the tools"
+        head={<ToolRow tools={tools} active={opening ? null : tool} onPick={(key) => (key === 'upload' ? (pickTool('upload'), pickPhoto()) : pickTool(key))} />}
+        footer={(
+        <div className="sc-footer sc-footer-pinned">
           {/* Everything saves as you go. Delete is the trash can, top right.
               An error sits here, beside Done, where it is always in view. */}
           {error && <p role="alert" className="mr-auto text-sm leading-snug text-accent">{error}</p>}
@@ -892,7 +889,9 @@ export default function Capture() {
             {reading ? 'Saving…' : 'Done'}
           </Button>
         </div>
-      </div>
+        )}>
+        {panel}
+      </Dock>
     </SketchModal>
   )
 }

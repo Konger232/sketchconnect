@@ -32,7 +32,8 @@ export function useSheetDrag(open, setOpen, folded = '.sc-tabs', options = {}) {
   const minHeight = () => {
     const el = ref.current
     const handle = el?.querySelector('.sc-sheet-handle')?.offsetHeight || 24
-    const tabs = el?.querySelector(folded)?.offsetHeight || 0
+    // Every element `folded` matches (a list such as '.a, .b' adds up).
+    const tabs = el ? [...el.querySelectorAll(folded)].reduce((sum, x) => sum + x.offsetHeight, 0) : 0
     const pad = el ? parseFloat(getComputedStyle(el).paddingBottom) || 0 : 0
     return handle + tabs + pad
   }

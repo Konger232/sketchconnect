@@ -48,11 +48,11 @@ const StageStrip = forwardRef(function StageStrip({ panels, focusKey }, ref) {
   }
 
   return (
-    <div className="flex shrink-0 flex-col bg-sc-modal md:min-h-0 md:flex-1 md:shrink" aria-label="Photos">
+    <div className="sc-strip flex shrink-0 flex-col bg-sc-modal md:min-h-0 md:flex-1 md:shrink" aria-label="Photos">
       <div
         ref={scrollerRef}
         onScroll={many ? handleScroll : undefined}
-        className={`flex md:min-h-0 md:flex-1 ${many ? 'snap-x snap-mandatory overflow-x-auto' : ''}`}
+        className={`sc-strip-scroller flex md:min-h-0 md:flex-1 ${many ? 'snap-x snap-mandatory overflow-x-auto' : ''}`}
       >
         {panels.map((p) => (
           <figure
@@ -94,9 +94,9 @@ export function StripImage({ src, alt, grid = false, onClick, overlay = null, cl
   const [imgRef, rect] = usePaintedRect()
   return (
     <div className="relative min-h-0 flex-1">
-      <div className="relative md:absolute md:inset-x-0 md:inset-y-[var(--stage-inset)]">
+      <div className="sc-strip-frame relative md:absolute md:inset-x-0 md:inset-y-[var(--stage-inset)]">
         <img ref={imgRef} src={src} alt={alt} onClick={onClick}
-          className={`block h-auto max-h-[75vh] w-full object-contain md:h-full md:max-h-none ${className}`} />
+          className={`sc-strip-img block h-auto max-h-[75vh] w-full object-contain md:h-full md:max-h-none ${className}`} />
         {grid && rect && (
           <div className="pointer-events-none absolute" style={rect}><RuleOfThirdsGrid /></div>
         )}

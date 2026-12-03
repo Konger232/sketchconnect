@@ -137,6 +137,14 @@
   /* A dark grey, so the panel reads apart from the black photo stage: the
      dock on a phone and the right panel on a computer (December 3, 2026). */
   .sc-dock, .sc-dock .sc-footer-pinned { background: var(--dock-bg); }
+  /* A SketchModal with `fill` (a Dock under the photo): on a phone the
+     photo strip (StageStrip) takes the room the dock leaves, as it does on
+     a computer, instead of its photo's full height. */
+  @media (max-width: 767.98px) {
+    .sc-fill .sc-strip, .sc-fill .sc-strip-scroller { min-height: 0; flex: 1 1 0%; }
+    .sc-fill .sc-strip-frame { position: absolute; inset: var(--stage-inset) 0; }
+    .sc-fill .sc-strip-img { height: 100%; max-height: none; }
+  }
   @media (min-width: 768px) { .sc-dock { box-shadow: none; } }
   .sc-sheet-handle { @apply flex h-7 w-full shrink-0 items-center justify-center md:hidden; }
   .sc-sheet-handle > span { @apply block h-1.5 w-14 rounded-full; background: var(--sheet-handle); } /* larger: easier to see and to grab (December 3, 2026) */
@@ -352,6 +360,7 @@
   --panel-w-ipad: 340px;                 /* right panel, >= 768px */
   --panel-w-desktop: 380px;              /* right panel, >= 1024px */
   --panel-bg: #111827;
+  --dock-open-h: 50dvh;                  /* a Dock opened by a tap, before any drag */
   --dock-bg: #1c1f24;                    /* Capture's panel (phone dock, computer right panel): dark grey against the black stage */
   --panel-raised: #1f2937;               /* fields, cards, answer buttons */
   --panel-divider: #1f2937;

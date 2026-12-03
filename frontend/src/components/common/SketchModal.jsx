@@ -52,7 +52,7 @@ export default function SketchModal({ title, onClose, onDelete, children, fill =
         </div>
         {/* fill: the phone page does not scroll; a dock under the photo
             takes the room it needs and the photo the rest (Capture). */}
-        <div className={`flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden ${fill ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+        <div className={`flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden ${fill ? 'sc-fill overflow-hidden' : 'overflow-y-auto'}`}>
           {children}
         </div>
       </div>

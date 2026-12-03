@@ -8,7 +8,7 @@ import { api } from '../../lib/api'
 import { previewUrl } from '../../lib/previewUrl'
 import { shrinkPhoto } from '../../lib/shrinkPhoto'
 import { imageUrl as mediaUrl } from '../../lib/media'
-import { useSheetDrag } from '../../lib/useSheetDrag'
+import Dock from './Dock'
 import RightsNote from './RightsNote'
 
 /**
@@ -55,7 +55,10 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
   const [error, setError] = useState(null)
   // Phone: the panel is a bottom sheet over the photo, as in Edit Sketch.
   const [sheetOpen, setSheetOpen] = useState(true)
-  const sheet = useSheetDrag(sheetOpen, setSheetOpen)
+  // Photos added: the dock opens and the newest row, with its Mark as
+  // final, scrolls into view (user test, December 3, 2026: it hid below).
+  const listRef = useRef(null)
+  const countRef = useRef(0)
   const libraryRef = useRef(null)
   const cameraRef = useRef(null)
   // A phone or tablet opens its camera; a computer has none to shoot with,
@@ -188,6 +191,15 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
   const ready = upload || (photos.length > 0 && changed)
   const finalBlocked = pending && kind === 'final'
   const n = photos.length
+  useEffect(() => {
+    const added = n > countRef.current
+    countRef.current = n
+    if (!added) return
+    setSheetOpen(true)
+    // After the dock has opened and laid out the new rows.
+    const t = setTimeout(() => listRef.current?.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 80)
+    return () => clearTimeout(t)
+  }, [n])
   const nNew = photos.filter((p) => p.file).length
   const submitLabel = sending ? 'Saving…'
     : upload ? 'Share and get feedback'
@@ -196,7 +208,7 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
     : nNew === 1 ? 'Add progress sketch' : `Add ${nNew} progress sketches`
 
   return (
-    <SketchModal title={upload ? 'Make it the final sketch' : 'Upload sketch'} onClose={onClose}>
+    <SketchModal fill title={upload ? 'Make it the final sketch' : 'Upload sketch'} onClose={onClose}>
       <input ref={libraryRef} type="file" accept="image/*,.heic" multiple onChange={pickFiles} className="hidden" />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" multiple onChange={pickFiles} className="hidden" />
 
@@ -206,7 +218,7 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
       {shown ? (
         <StageStrip key={shown} panels={[{ key: 'sketch', label: 'Your sketch', content: <StripImage src={shown} alt="Your sketch" /> }]} />
       ) : (
-        <div className="relative flex min-h-[55vh] flex-1 flex-col bg-sc-modal md:min-h-0">
+        <div className="relative flex min-h-0 flex-1 flex-col bg-sc-modal">
           <PhotoDropzone
             title="Photograph your sketch"
             text={touch ? 'Flat and in focus. Crop out your hand and the table. Several photos? Pick them all from your library.' : 'Flat and in focus. Choose one photo or several: hold ⌘ (Ctrl on Windows) to pick more than one.'}
@@ -216,17 +228,20 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
       )}
 
       {/* Right: one choice, and for a final sketch, who shapes the feedback. */}
-      <div ref={sheet.ref} className={`sc-panel sc-sheet ${sheet.className}`} style={sheet.style}>
-        <button
-          type="button"
-          className="sc-sheet-handle touch-none"
-          {...sheet.handleProps}
-          aria-label={sheetOpen ? 'Fold the panel down' : 'Open the panel'}
-          aria-expanded={sheetOpen}
-        >
-          <span />
-        </button>
-        <div className={`flex min-h-0 flex-1 flex-col ${sheetOpen ? '' : 'max-md:hidden'}`}>
+      {/* Phone: a Dock under the photo (December 3, 2026): drag it up and
+          the photo shrinks, so Mark as final and Save are always in view. */}
+      <Dock open={sheetOpen} setOpen={setSheetOpen} label="the panel"
+        footer={(
+          <div className="sc-footer">
+            {!upload && shown && (
+              <Button variant="secondaryOnDark" className="mr-auto" onClick={takePhoto} disabled={sending || n >= room}>{touch ? 'Take another' : 'Add more'}</Button>
+            )}
+            {!upload && !shown && (
+              <Button variant="secondaryOnDark" className="mr-auto" onClick={() => libraryRef.current?.click()}>From library</Button>
+            )}
+            <Button variant="action" onClick={submit} disabled={!ready || sending || finalBlocked}>{submitLabel}</Button>
+          </div>
+        )}>
         <div className="sc-panel-body gap-3.5">
           {!upload && n === 0 && (
             <p className="text-md text-sc-text2">Add one photo or several: progress shots in order, and the finished sketch if it's done.</p>
@@ -237,7 +252,7 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
                 {n === 1 ? 'Your photo.' : `${n} photos, in order.`} {n > 1 ? 'Drag to reorder, or use the arrows. ' : ''}Use Mark as final on the finished sketch to share it and get feedback.
                 {existing.length > 0 && ' Photos marked New are not uploaded yet.'}
               </p>
-              <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
+              <ol ref={listRef} className="m-0 flex list-none flex-col gap-1.5 p-0">
                 {photos.map((p, i) => {
                   const isFinal = finalKey === p.key
                   return (
@@ -287,17 +302,7 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
           {finalBlocked && <p className="text-base text-sc-text3">Feedback on your last final sketch is still on its way. Save these as progress sketches now, or wait a minute.</p>}
           {error && <p className="text-base text-accent">{error}</p>}
         </div>
-        <div className="sc-footer">
-          {!upload && shown && (
-            <Button variant="secondaryOnDark" className="mr-auto" onClick={takePhoto} disabled={sending || n >= room}>{touch ? 'Take another' : 'Add more'}</Button>
-          )}
-          {!upload && !shown && (
-            <Button variant="secondaryOnDark" className="mr-auto" onClick={() => libraryRef.current?.click()}>From library</Button>
-          )}
-          <Button variant="action" onClick={submit} disabled={!ready || sending || finalBlocked}>{submitLabel}</Button>
-        </div>
-        </div>
-      </div>
+      </Dock>
       {editingAdmired && (
         <AdmiredPanel list={admired} onClose={() => setEditingAdmired(false)} onChange={setAdmired} />
       )}
