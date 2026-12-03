@@ -385,7 +385,7 @@ export default function SketchDetail() {
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           {shared && likeButton}
-          {viewer === 'owner' && <Button variant="editorial" onClick={openEdit}>{s.final_sketch_url ? 'Edit details' : 'Edit plan'}</Button>}
+          {viewer === 'owner' && <Button variant="editorial" onClick={openEdit}>Edit</Button>}
           {viewer === 'owner' && (
             <Button variant={shared ? 'editorial' : 'editorialSolid'} onClick={() => setUploading({})}>
               <Icon name="plus" size={15} /> Upload sketch

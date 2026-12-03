@@ -93,7 +93,8 @@ export default function Capture() {
   const backgroundLocation = routerLocation.state?.backgroundLocation
   // Capture from an event page (item 49): sent with the photo.
   const captureEvent = routerLocation.state?.event || null
-  // A saved sketch, opened from its page (Edit plan, Edit details).
+  // A saved sketch, opened from its page (Edit; Edit plan and Edit details
+  // before December 3, 2026).
   const { sketchId: openId } = useParams()
   const editing = Boolean(openId)
 
