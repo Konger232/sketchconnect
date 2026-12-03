@@ -40,17 +40,18 @@ export default function RecipeStrip({ selected, paints, onClose }) {
   const r = useMemo(() => (selected ? recipeFor(selected, paints) : null), [selected, paints])
   if (!selected || !r) return null
   return (
-    <div className="pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex items-center gap-3 bg-black/75 px-3 py-2.5"
+    // Smaller on a phone (December 3, 2026): the photo above is small there.
+    <div className="pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex items-center gap-3 bg-black/75 px-3 py-2.5 max-md:gap-2 max-md:px-2.5 max-md:py-1.5"
       onClick={(e) => e.stopPropagation()}>
-      <span className="h-10 w-10 shrink-0 border border-white" style={{ background: selected.hex }} />
+      <span className="h-10 w-10 shrink-0 border border-white max-md:h-7 max-md:w-7" style={{ background: selected.hex }} />
       <div className="min-w-0 flex-1">
-        <p className="m-0 text-md font-semibold text-white">{recipeLine(r.recipe)}</p>
-        {r.note && <p className="m-0 text-sm text-white/75">{r.note}</p>}
+        <p className="m-0 text-md font-semibold leading-snug text-white max-md:text-sm">{recipeLine(r.recipe)}</p>
+        {r.note && <p className="m-0 text-sm leading-snug text-white/75 max-md:text-xs">{r.note}</p>}
         {/* The chart's rows (MaskValues), explained where the mix is. */}
-        <p className="m-0 text-xs text-white/60">Each mix at full strength, with water, and as a thin wash. 1 is the lightest, 9 the darkest.</p>
+        <p className="m-0 text-xs leading-snug text-white/60 max-md:text-[10px]">Each mix at full strength, with water, and as a thin wash. 1 is the lightest, 9 the darkest.</p>
       </div>
       <button type="button" aria-label="Close the recipe" onClick={onClose}
-        className="flex h-8 w-8 shrink-0 items-center justify-center text-lg text-white/80 hover:text-white">×</button>
+        className="flex h-8 w-8 shrink-0 items-center justify-center text-lg text-white/80 hover:text-white max-md:h-7 max-md:w-7">×</button>
     </div>
   )
 }

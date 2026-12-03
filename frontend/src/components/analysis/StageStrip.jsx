@@ -64,7 +64,7 @@ const StageStrip = forwardRef(function StageStrip({ panels, focusKey }, ref) {
           </figure>
         ))}
       </div>
-      <div className="flex shrink-0 justify-center gap-5 pb-3 pt-2" role={many ? 'tablist' : undefined}>
+      <div className="flex shrink-0 justify-center gap-5 pb-3 pt-2 max-md:pb-1.5 max-md:pt-1" role={many ? 'tablist' : undefined}>
         {panels.map((p) => (
           <button
             key={p.key}
@@ -73,7 +73,7 @@ const StageStrip = forwardRef(function StageStrip({ panels, focusKey }, ref) {
             aria-selected={many ? current === p.key : undefined}
             disabled={!many}
             onClick={() => show(p.key)}
-            className={`text-base font-bold ${current === p.key || !many ? 'text-white/80' : 'text-sc-text3 hover:text-white/95'}`}
+            className={`text-base font-bold max-md:text-sm ${current === p.key || !many ? 'text-white/80' : 'text-sc-text3 hover:text-white/95'}`}
           >
             {p.label}
           </button>
