@@ -228,7 +228,7 @@ export default function EditKitPanel({ items: startItems, photos: startPhotos, o
         }
       >
         <p className="m-0 text-sm text-ink/70">
-          Upload a photo of your sketch bag or your usual sketching gear to share with the community. Lay it out flat if you can. The AI finds each piece and pins it; tap a pin to fix it. {MAX_PHOTOS > 1 ? `Up to ${MAX_PHOTOS} photos. ` : ''}Changes save as you go.
+          Upload a photo of your sketch bag or your usual sketching gear to share with the community. Lay it out flat if you can. SketchConnect finds each piece and pins it; tap a pin to fix it. {MAX_PHOTOS > 1 ? `Up to ${MAX_PHOTOS} photos. ` : ''}Changes save as you go.
         </p>
 
         {photos.length > 0 ? (

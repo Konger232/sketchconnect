@@ -433,7 +433,7 @@ export default function SketchDetail() {
         <RightsNote name={s.owner?.display_name || s.owner?.username} />
         {viewer === 'owner' && (
           <p className="m-0 text-xs text-ink/70">
-            {shared ? (s.feedback_shared ? 'Only you see your bookmarks. Others can read the AI feedback.' : 'Only you see this: feedback and bookmarks stay private.') : 'Only you see this sketch. Upload your final sketch to share it and get feedback.'}
+            {shared ? (s.feedback_shared ? 'Only you see your bookmarks. Others can read the feedback.' : 'Only you see this: feedback and bookmarks stay private.') : 'Only you see this sketch. Upload your final sketch to share it and get feedback.'}
           </p>
         )}
       </section>
@@ -512,7 +512,7 @@ export default function SketchDetail() {
               )}
               {(carried.length > 0 || !ideas.length) && <h3 className="m-0 font-sans text-lg font-normal">Design principles</h3>}
               {viewer === 'owner' && carried.length > 0 && (
-                <p className="ed-note m-0 pb-2">What the AI read in your strokes. Tap a principle or a tip to see its strokes. Your bookmarked tips are marked.</p>
+                <p className="ed-note m-0 pb-2">Your strokes, read back as principles. Tap a principle or a tip to see its strokes. Your bookmarked tips are marked.</p>
               )}
               <dl className="m-0">
                 {viewer === 'owner' && carried.map((p) => (
@@ -637,7 +637,7 @@ export default function SketchDetail() {
                 {viewer === 'owner' && critiquePending && (
                   <div className="flex flex-col gap-1 border-l-2 border-ink pl-4">
                     <span className="text-lg font-semibold">Feedback on its way…</span>
-                    <span className="text-sm text-ink/70">The AI is reading your sketch against your photo and plan. This takes about a minute. You can leave this page; it waits here.</span>
+                    <span className="text-sm text-ink/70">Your sketch is being read against your photo and plan. This takes about a minute. You can leave this page; it waits here.</span>
                   </div>
                 )}
                 {viewer === 'owner' && !critiquePending && final && s.critique_status === 'failed' && (

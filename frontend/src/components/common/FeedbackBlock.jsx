@@ -17,7 +17,7 @@ function KeepFeedbackPrivate({ sketch, onChange }) {
         Keep it private
       </label>
       <InfoTip label="About Keep it private" align="right">
-        Unchecked: anyone who can see this sketch reads the AI feedback. Checked: only you read it.
+        Unchecked: anyone who can see this sketch reads the feedback. Checked: only you read it.
       </InfoTip>
     </div>
   )
@@ -42,7 +42,7 @@ export default function FeedbackBlock({ critique, sketch, onChange }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h3 className="m-0 font-sans text-lg font-normal">{owner ? 'Feedback' : 'AI feedback'}</h3>
+        <h3 className="m-0 font-sans text-lg font-normal">Feedback</h3>
         {owner && <KeepFeedbackPrivate sketch={sketch} onChange={onChange} />}
       </div>
       {critique.critique && <p className="m-0 whitespace-pre-line text-base">{critique.critique}</p>}
