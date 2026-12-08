@@ -5,6 +5,7 @@ import Icon from './Icon'
 import InfoTip from './InfoTip'
 import NoteRecorder from './NoteRecorder'
 import { api, isOffline, OFFLINE_MESSAGE } from '../../lib/api'
+import { useSketchesVersion } from '../../lib/sketchEvents'
 import { trySave } from '../../lib/pendingSaves'
 import { dateLabel, timeLabel } from '../../lib/media'
 
@@ -40,8 +41,9 @@ export function useSketchNotes(sketchId) {
 
   const load = useCallback(() => (sketchId ? api.get(`/api/sketches/${sketchId}/notes`)
     .then(({ data }) => { setNotes(data.notes || []); setForCoach(Boolean(data.for_coach)) })
-    .catch(() => setNotes([])) : Promise.resolve()), [sketchId])
-  useEffect(() => { load() }, [load])
+    .catch(() => setNotes((prev) => prev ?? [])) : Promise.resolve()), [sketchId])
+  const version = useSketchesVersion()
+  useEffect(() => { load() }, [load, version])
 
   // While a voice note is being written down, look again every few seconds.
   useEffect(() => {

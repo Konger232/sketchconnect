@@ -19,6 +19,25 @@ export function notifySketchesChanged() {
   listeners.forEach((listener) => listener())
 }
 
+// Coming back to the app counts as a change (December 8, 2026): a sketch
+// edited on the phone shows on the computer as soon as that tab or window
+// is looked at again. A tab shown again, or a window focused again, after
+// more than 2 seconds away bumps the version once. No polling while away.
+const AWAY_MS = 2000
+if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+  let awaySince = null
+  const away = () => { if (awaySince == null) awaySince = Date.now() }
+  const back = () => {
+    if (awaySince == null) return
+    const gone = Date.now() - awaySince
+    awaySince = null
+    if (gone > AWAY_MS) notifySketchesChanged()
+  }
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? away() : back()))
+  window.addEventListener('blur', away)
+  window.addEventListener('focus', back)
+}
+
 export function useSketchesVersion() {
   return useSyncExternalStore(
     (listener) => {

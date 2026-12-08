@@ -66,7 +66,9 @@ export default function SketcherProfile({ username: usernameProp }) {
       setSketches(s.data)
       setError(null)
     } catch (err) {
-      setError(err.response?.status === 404 ? 'not_found' : 'error')
+      // A refresh on coming back that fails (offline) keeps the page shown.
+      if (err.response?.status === 404) setError('not_found')
+      else setPage((prev) => { if (!prev || prev.username !== username) setError('error'); return prev })
     }
   }
 

@@ -143,8 +143,13 @@ export default function SketchDetail() {
 
   useEffect(() => {
     setError(null)
+    // A refresh on coming back that fails (offline) keeps the page already
+    // shown; only a 404, or a first load, shows the error.
     reload()
-      .catch((err) => setError(err.response?.status === 404 ? err.response?.data?.detail || 'not_found' : 'error'))
+      .catch((err) => {
+        if (err.response?.status === 404) setError(err.response?.data?.detail || 'not_found')
+        else setS((prev) => { if (!prev || prev.id !== sketchId) setError('error'); return prev })
+      })
     api.get(`/api/sketches/${sketchId}/nearby`, { params: { radius_m: NEARBY_M } }).then(({ data }) => setNearby(data)).catch(() => setNearby([]))
   }, [sketchId, user?.id, sketchesVersion])
   useEffect(() => { setFavs(profile?.favorite_paints || []) }, [profile?.favorite_paints])
