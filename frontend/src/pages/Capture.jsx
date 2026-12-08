@@ -995,9 +995,18 @@ export default function Capture() {
           {/* Everything saves as you go. Delete is the trash can, top right.
               An error sits here, beside Done, where it is always in view. */}
           {error && <p role="alert" className="mr-auto text-sm leading-snug text-accent">{error}</p>}
-          <Button variant="action" onClick={handleUpload} disabled={(!sketchId && !pendingPhoto) || uploading || reading}>
-            {reading ? 'Saving…' : 'Upload sketch'}
-          </Button>
+          {/* A sketch with its final only has details left to edit: Done
+              saves them and returns to the sketch page, as Close does
+              (December 8, 2026). Upload sketch is for sketches in progress. */}
+          {locked ? (
+            <Button variant="action" onClick={requestClose} disabled={closing}>
+              {closing ? 'Saving…' : 'Done'}
+            </Button>
+          ) : (
+            <Button variant="action" onClick={handleUpload} disabled={(!sketchId && !pendingPhoto) || uploading || reading}>
+              {reading ? 'Saving…' : 'Upload sketch'}
+            </Button>
+          )}
         </div>
         )}>
         {panel}
