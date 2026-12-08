@@ -942,7 +942,7 @@ export default function Capture() {
             {/* The rule-of-thirds grid on the photo, always (user test,
                 December 3, 2026: it helped place the subjects). Crop draws
                 its own. */}
-            {tool !== 'crop' && <RuleOfThirdsGrid />}
+            {tool !== 'crop' && <RuleOfThirdsGrid svg />}
             <Fade show={tool !== 'crop'}>
               <MarksLayer marks={drawing.marks} live={drawing.live} highlight={tool === 'tips' ? highlightIds : []} />
             </Fade>
