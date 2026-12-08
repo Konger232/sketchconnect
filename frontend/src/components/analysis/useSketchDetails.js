@@ -40,6 +40,15 @@ export function useSketchDetails({ sketchId, sketch, setSketch, enabled }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sketch?.id])
 
+  // The title is filled in by the plan read when the sketcher left it empty
+  // (backend marks_analysis read_now). Take it when it arrives, unless they
+  // have typed one. Before this (December 8, 2026), the form kept its empty
+  // title, and the next autosave or Close sent it and erased the AI's title.
+  useEffect(() => {
+    if (sketch?.title && !title) setTitle(sketch.title)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sketch?.title])
+
   // The place name is filled in after the upload (backend, November 26,
   // 2026). When it arrives for the same spot, take it: it is not an edit.
   useEffect(() => {
