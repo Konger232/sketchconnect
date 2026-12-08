@@ -579,6 +579,9 @@ export default function Capture() {
       setReading(false)
     }
   }
+  // Also on the upload screen's X (December 8, 2026): everything was saved
+  // and checked when Upload sketch was pressed, so closing it leaves
+  // Capture for the sketch page, as Close does, not back to the tools.
   function afterUpload() {
     setUploadOpen(false)
     // A progress sketch leaves the plan open: read it on the way out if it
@@ -1001,7 +1004,7 @@ export default function Capture() {
       </Dock>
       {uploadOpen && sketch && (
         <UploadSketchModal sketch={{ ...sketch, uploads: sketch.uploads || [] }}
-          onClose={() => setUploadOpen(false)} onDone={afterUpload} />
+          onClose={afterUpload} onDone={afterUpload} />
       )}
     </SketchModal>
   )
