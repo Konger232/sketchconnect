@@ -207,7 +207,7 @@
      a border around the picture and a bold blue label, as the line tools. */
   .sc-media-card        { @apply flex flex-col gap-1.5 text-center text-sm font-normal leading-tight text-white; }
   .sc-media-card-image  { @apply aspect-[3/4] w-full rounded-[10px] object-cover transition-shadow; }
-  button.sc-media-card:hover .sc-media-card-image { box-shadow: 0 0 0 2px var(--round-tool-hover); animation: sc-hop 0.35s ease-out; }
+  button.sc-media-card:hover .sc-media-card-image { animation: sc-hop 0.35s ease-out; } /* the hop only, no border (December 8, 2026) */
   .sc-media-card[aria-pressed='true'] { @apply font-bold; color: var(--accent-guide); }
   .sc-media-card[aria-pressed='true'] .sc-media-card-image { box-shadow: 0 0 0 3px var(--accent-guide); }
   .sc-media-card:focus-visible { @apply outline-none; }
