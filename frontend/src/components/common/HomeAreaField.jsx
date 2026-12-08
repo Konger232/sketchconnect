@@ -25,12 +25,36 @@ export default function HomeAreaField() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [loaded, setLoaded] = useState(false)
+  const [locating, setLocating] = useState(false)
+
+  // A spot from the map, a drag, the phone or the saved area has no place
+  // name: look it up, so the field shows where the area is. Kept only if
+  // the spot has not moved meanwhile.
+  function place(l) {
+    setSpot(l)
+    if (!l || l.label) return
+    api.get('/api/geocode/reverse', { params: { lat: l.lat, lon: l.lon } })
+      .then(({ data }) => setSpot((cur) => (cur && cur.lat === l.lat && cur.lon === l.lon ? { ...cur, label: data.label } : cur)))
+      .catch(() => {})
+  }
+
+  // "Use my current location": the phone's position, with permission.
+  function locate() {
+    if (!navigator.geolocation) { setError('This browser cannot share your location. Search for your street, or tap the map.'); return }
+    setLocating(true)
+    setError(null)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setLocating(false); place({ lat: pos.coords.latitude, lon: pos.coords.longitude }) },
+      () => { setLocating(false); setError('Could not find your location. Allow location access, or search for your street.') },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    )
+  }
 
   function take(data) {
     setSaved(data.home)
     setHidden(data.hidden || 0)
     if (data.home) {
-      setSpot({ lat: data.home.lat, lon: data.home.lon })
+      place({ lat: data.home.lat, lon: data.home.lon })
       setRadius(data.home.radius_m)
     }
   }
@@ -74,7 +98,7 @@ export default function HomeAreaField() {
       <span className="text-xs text-ink/60">
         Sketches drawn inside this area show no pin and no place name to anyone else. Only you see this area.
       </span>
-      <LocationSearchField location={spot} onLocationChange={(l) => setSpot(l)} />
+      <LocationSearchField location={spot} onLocationChange={(l) => place(l)} onLocate={locate} locating={locating} />
       <LocationMap
         lat={spot?.lat}
         lon={spot?.lon}
@@ -82,7 +106,9 @@ export default function HomeAreaField() {
         editable
         hint={false}
         height="h-[360px]"
-        onLocationChange={(l) => setSpot(l)}
+        onLocationChange={(l) => place(l)}
+        onLocate={locate}
+        locating={locating}
         focus={spot ? { lat: spot.lat, lon: spot.lon, zoom: radius >= 2000 ? 12 : 14 } : null}
         ring={spot ? { lat: spot.lat, lon: spot.lon, radius } : null}
       />
@@ -100,7 +126,7 @@ export default function HomeAreaField() {
           </Button>
         </span>
       </div>
-      {!spot && <span className="text-xs text-ink/50">Search for your street, or tap the map where you live.</span>}
+      {!spot && <span className="text-xs text-ink/50">Search for your street, tap the map where you live, or use your current location.</span>}
       {saved && !changed && (
         <span className="text-xs text-ink/60">
           {hidden === 0 ? 'None of your sketches are inside it yet.' : `${hidden} of your sketches ${hidden === 1 ? 'is' : 'are'} inside it, with the location hidden from others.`}

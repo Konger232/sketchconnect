@@ -19,7 +19,9 @@ import Icon from './Icon'
 // (the results dropdown's own background, the clear button's hover
 // state) need genuinely different classes on dark, not just an
 // additional override.
-export default function LocationSearchField({ location, onLocationChange, dark = false, withBounds = false }) {
+// onLocate: the pin becomes a "Use my current location" button (the Home
+// area, December 8, 2026). Elsewhere it stays a plain icon.
+export default function LocationSearchField({ location, onLocationChange, dark = false, withBounds = false, onLocate, locating = false }) {
   const [query, setQuery] = useState(location?.label || '')
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
@@ -99,7 +101,13 @@ export default function LocationSearchField({ location, onLocationChange, dark =
           }`}
         />
         {/* Location pin; hidden while the clear button sits in its place */}
-        {!query && (
+        {!query && onLocate && (
+          <button type="button" onClick={onLocate} disabled={locating} title="Use my current location" aria-label="Use my current location"
+            className={`absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full hover:bg-black/5 ${locating ? 'animate-pulse' : ''}`}>
+            <Icon name="location" size={14} className="h-4 w-4 text-[var(--pin-active)]" />
+          </button>
+        )}
+        {!query && !onLocate && (
           <Icon
             name="location-outline"
             size={14}

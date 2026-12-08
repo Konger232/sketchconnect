@@ -168,6 +168,22 @@ export function BackToSketch({ markers, zoom = 13, label = 'Back to the sketch',
   )
 }
 
+// "Use my current location", in the top-right corner of an editable map
+// (the Home area, December 8, 2026). A tap does not reach the map.
+function LocateControl({ onLocate, busy }) {
+  const hold = (el) => { if (el) { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el) } }
+  return (
+    <div ref={hold} className="leaflet-top leaflet-right">
+      <div className="leaflet-control leaflet-bar">
+        <button type="button" onClick={onLocate} disabled={busy} title="Use my current location" aria-label="Use my current location"
+          className={`flex h-[30px] w-[30px] items-center justify-center bg-white text-ink hover:bg-[#f4f4f4] ${busy ? 'animate-pulse' : ''}`}>
+          <Icon name="location" size={15} className="text-[var(--pin-active)]" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // hint: the line under an editable map. Off where the page explains it.
 //
 // Custom pins (SketchListMapView): `pins` [{ id, lat, lon, variant
@@ -177,7 +193,7 @@ export function BackToSketch({ markers, zoom = 13, label = 'Back to the sketch',
 // dashed circle (radius in metres). onMapClick: a click on empty map.
 export default function LocationMap({
   lat, lon, label, points, zoom = 13, editable = false, onLocationChange, height = 'h-72', hint = true,
-  pins, onPinClick, onMapClick, ring, rounded = true, focus, resizable = true,
+  pins, onPinClick, onMapClick, ring, rounded = true, focus, resizable = true, onLocate, locating = false,
 }) {
   // Every map box can be dragged taller (December 2, 2026). Off only where
   // the box fills a fixed tile (SketchDetail's place tile beside the photo).
@@ -207,14 +223,18 @@ export default function LocationMap({
   return (
     <div>
       {/* The box holds the size: MapContainer's own props are fixed once it mounts. */}
-      <div ref={resize.box} className={`${height} w-full`} style={resize.style}>
-      <MapContainer center={center} zoom={initialZoom} scrollWheelZoom className={`h-full w-full ${rounded ? 'rounded-lg' : ''}`}>
+      {/* The map fills the box absolutely: a box sized only by min-height
+          (SketchDetail's tile, "h-full min-h-[256px]") gave an h-full map
+          zero height (December 8, 2026). */}
+      <div ref={resize.box} className={`relative ${height} w-full`} style={resize.style}>
+      <MapContainer center={center} zoom={initialZoom} scrollWheelZoom style={{ position: 'absolute', inset: 0 }} className={rounded ? 'rounded-lg' : ''}>
         <MapFit height={resize.height} />
         <TileLayer
             attribution='Tiles &copy; Esri &mdash; Sources: Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
             url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
           />
         {editable && <ClickToSetLocation onLocationChange={onLocationChange} />}
+        {onLocate && <LocateControl onLocate={onLocate} busy={locating} />}
         {!editable && <FitToMarkers markers={markers} zoom={zoom} />}
         {!editable && <BackToSketch markers={markers} zoom={zoom} label={markers.length > 1 ? 'Back to the sketches' : 'Back to the sketch'} />}
         {onMapClick && <MapClicks onMapClick={onMapClick} />}
