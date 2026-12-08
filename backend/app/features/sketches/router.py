@@ -1901,7 +1901,8 @@ def nearby_sketches(
     sketcher_id: str | None = Depends(get_optional_sketcher_id),
 ):
     """Other shared sketches within radius_m of this one, nearest first
-    (design doc, item 29: "Other sketches near here")."""
+    (design doc, item 29: "Other sketches near here"). The viewer's own
+    sketches nearby are included, in progress too (December 8, 2026)."""
     sketch = db.query(Sketch).filter(Sketch.id == sketch_id).first()
     if sketch is None or not can_see(db, sketch, sketcher_id):
         raise HTTPException(404, "Sketch not found")
@@ -1912,7 +1913,7 @@ def nearby_sketches(
     rows = (
         card_query(db, dist.label("distance_m"), Profile)
         .outerjoin(Profile, Profile.id == Sketch.sketcher_id)
-        .filter(Sketch.id != sketch.id, visible_filter(sketcher_id), Sketch.location.isnot(None), home_shown(sketcher_id))
+        .filter(Sketch.id != sketch.id, visible_filter(sketcher_id, own_drafts=True), Sketch.location.isnot(None), home_shown(sketcher_id))
         .filter(ST_DWithin(Sketch.location, sketch.location, radius_m))
         .order_by(dist)
         .limit(max(1, min(limit, 60)))

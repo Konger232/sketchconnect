@@ -172,7 +172,7 @@ export default function SketchDetail() {
   const nearbyItems = useMemo(() => nearby.map((n) => ({
     id: n.id,
     title: n.title,
-    meta: [n.owner && handle(n.owner), `${n.distance_m} m`].filter(Boolean).join(' · '),
+    meta: [n.owner && handle(n.owner), `${n.distance_m} m`, !n.final_sketch_url && 'In progress'].filter(Boolean).join(' · '),
     date: dateLabel(sketchDate(n)),
     lat: n.location?.lat,
     lon: n.location?.lon,
@@ -720,10 +720,10 @@ export default function SketchDetail() {
         <section className="ed-section">
           <div className="flex flex-col gap-1">
             <h2 className="ed-kicker m-0">Other sketches near here</h2>
-            <span className="text-sm text-ink/70">Shared sketches within {NEARBY_M} m, nearest first</span>
+            <span className="text-sm text-ink/70">Sketches within {NEARBY_M} m, nearest first</span>
           </div>
           <SketchListMapView items={nearbyItems} center={{ lat: s.location.lat, lon: s.location.lon, radius: NEARBY_M }}
-            emptyText="No one else has shared a sketch here yet." />
+            emptyText="No other sketches here yet." />
         </section>
       )}
     </BasePage>
