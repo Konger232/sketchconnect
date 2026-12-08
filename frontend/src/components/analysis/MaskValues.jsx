@@ -82,7 +82,7 @@ export default function MaskValues({ shapes, paints, onToggle, marked = [], read
                 <button key={j} type="button" disabled={readOnly} title={c.strength === 'full' ? 'Full strength' : c.strength === 'half' ? 'With water' : 'A thin wash'}
                   onClick={() => onToggle?.({ h: c.tile.h, c: c.tile.c, hex: c.hex, from: 'wheel' })}
                   aria-pressed={marked.some((m) => m.hex === c.hex)}
-                  className="relative h-6 w-6 border-l border-black/30 disabled:cursor-default first:border-l-0 hover:z-10 hover:outline hover:outline-1 hover:outline-white/60"
+                  className="relative h-6 w-6 border-l border-black/30 transition-transform duration-150 disabled:cursor-default first:border-l-0 enabled:hover:z-10 enabled:hover:-translate-y-0.5"
                   style={{
                     background: c.hex,
                     // Collected into "Your colours": a 1px white border.
