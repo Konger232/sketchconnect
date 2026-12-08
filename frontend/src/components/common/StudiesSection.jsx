@@ -20,7 +20,7 @@ const noop = () => {}
 
 // Values: the photo in the chosen values (left); how many, and the value
 // distribution chart (right).
-export function ValueSection({ sketch }) {
+export function ValueSection({ sketch, bare = false }) {
   const levels = sketch.value_levels
   const [study, setStudy] = useState(null) // null loading, false failed
 
@@ -33,9 +33,7 @@ export function ValueSection({ sketch }) {
   }, [sketch.id, levels])
 
   if (!levels) return null
-  return (
-    <section className="ed-section">
-      <h2 className="ed-kicker m-0">The value study</h2>
+  const body = (
       <div className="grid gap-8 md:grid-cols-2 md:gap-14">
         {study ? (
           <div className="ed-bleed relative">
@@ -58,6 +56,12 @@ export function ValueSection({ sketch }) {
           )}
         </div>
       </div>
+  )
+  if (bare) return body
+  return (
+    <section className="ed-section">
+      <h2 className="ed-kicker m-0">The value study</h2>
+      {body}
     </section>
   )
 }
@@ -65,7 +69,7 @@ export function ValueSection({ sketch }) {
 // Colour: the mask on the wheel (left) and its colour value chart (right);
 // then the photo in the mask's colours with the collected colours where
 // they were held up (left), and each collected colour's recipe (right).
-export function ColorSection({ sketch, reference }) {
+export function ColorSection({ sketch, reference, bare = false }) {
   const shapes = readMask(sketch.gamut_mask) || []
   const swatches = sketch.gamut_mask?.swatches || []
   const [paints, setPaints] = useState(null)
@@ -87,9 +91,8 @@ export function ColorSection({ sketch, reference }) {
 
   if (!shapes.length && !swatches.length) return null
   let slot = 0
-  return (
-    <section className="ed-section">
-      <h2 className="ed-kicker m-0">The colour study</h2>
+  const body = (
+    <>
       {shapes.length > 0 && (
         <div className="grid gap-8 md:grid-cols-2 md:gap-14">
           <div className="flex flex-col gap-3">
@@ -138,6 +141,38 @@ export function ColorSection({ sketch, reference }) {
           </div>
         </div>
       )}
+    </>
+  )
+  if (bare) return body
+  return (
+    <section className="ed-section">
+      <h2 className="ed-kicker m-0">The colour study</h2>
+      {body}
+    </section>
+  )
+}
+
+// The value and colour studies as one section, with a tab for each when
+// the sketcher made both (December 8, 2026): the page was a long scroll.
+// id: the section's anchor for SectionNav.
+export function StudiesSection({ sketch, reference, id }) {
+  const hasValue = Boolean(sketch.value_levels)
+  const hasColor = Boolean((readMask(sketch.gamut_mask) || []).length || sketch.gamut_mask?.swatches?.length)
+  const [tab, setTab] = useState(hasValue ? 'value' : 'color')
+  if (!hasValue && !hasColor) return null
+  const both = hasValue && hasColor
+  const showing = both ? tab : hasValue ? 'value' : 'color'
+  return (
+    <section id={id} className="ed-section">
+      <h2 className="ed-kicker m-0">{both ? 'The studies' : hasValue ? 'The value study' : 'The colour study'}</h2>
+      {both && (
+        <div className="ed-tabs" role="tablist">
+          {[['value', 'Value'], ['color', 'Colour']].map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={showing === key} className="ed-tab" onClick={() => setTab(key)}>{label}</button>
+          ))}
+        </div>
+      )}
+      {showing === 'value' ? <ValueSection sketch={sketch} bare /> : <ColorSection sketch={sketch} reference={reference} bare />}
     </section>
   )
 }

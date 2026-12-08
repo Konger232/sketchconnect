@@ -18,7 +18,8 @@ import ShareButtons from '../components/common/ShareButtons'
 import SketchNotes from '../components/common/SketchNotes'
 import { sketchCaptions, sketchCarousel } from '../lib/shareSketch'
 import UploadSketchModal from '../components/common/UploadSketchModal'
-import { ColorSection, ValueSection } from '../components/common/StudiesSection'
+import { StudiesSection } from '../components/common/StudiesSection'
+import SectionNav from '../components/common/SectionNav'
 import { getSketchStatus } from '../lib/sketchStatus'
 import { MEDIA } from '../data/media'
 import { MediaPictures } from '../components/analysis/MediaPicker'
@@ -122,6 +123,7 @@ export default function SketchDetail() {
   const [busyFollow, setBusyFollow] = useState(false)
   const paletteBoxRef = useRef(null)
   const sketchGroupRef = useRef(null)
+  const heroRef = useRef(null) // SectionNav shows once the page scrolls past it
 
   async function toggleFollow() {
     setBusyFollow(true)
@@ -201,6 +203,16 @@ export default function SketchDetail() {
   const scenePaints = (s.palettes?.scene || []).map(paintById).filter(Boolean)
   const sketchPaints = (s.palettes?.sketch || []).map(paintById).filter(Boolean)
   // Others read the feedback only when the owner shares it (December 3, 2026).
+  // The section bar (SectionNav, December 8, 2026). Sections that are not on
+  // the page are left out by the bar itself.
+  const navItems = [
+    { id: 'sec-top', label: 'Overview' },
+    { id: 'sec-notes', label: 'Notes' },
+    { id: 'sec-feedback', label: final ? 'Feedback' : 'Progress' },
+    { id: 'sec-plan', label: 'Plan' },
+    { id: 'sec-studies', label: 'Studies' },
+    s.location ? { id: 'sec-place', label: 'Place' } : { id: 'sec-comments', label: 'Comments' },
+  ]
   const latestCritique = viewer === 'owner' ? s.critiques?.[s.critiques.length - 1] : s.feedback
   const carried = (s.plan_read?.principles || []).filter((p) => p.group !== 'none')
   // The owner's bookmarks: the last choice per tip wins.
@@ -348,8 +360,9 @@ export default function SketchDetail() {
 
   return (
     <BasePage detail overlays={overlays}>
+      <SectionNav items={navItems} afterRef={heroRef} />
       {/* ---- Title block and actions ---- */}
-      <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <section id="sec-top" className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="flex min-w-0 flex-col gap-2.5">
           <span className="ed-kicker">{kicker}</span>
           <h1 className="ed-title">{s.title || 'Untitled sketch'}</h1>
@@ -412,7 +425,7 @@ export default function SketchDetail() {
       </section>
 
       {/* ---- Hero gallery ---- */}
-      <section className="flex flex-col gap-2">
+      <section ref={heroRef} className="flex flex-col gap-2">
         <div className="grid gap-2 md:grid-cols-[2fr_1fr]">
           {/* Phone: every picture in one slideshow, the whole width, in the
               first picture's shape. Computer: the sketches, with the
@@ -444,129 +457,13 @@ export default function SketchDetail() {
       </section>
 
       {/* ---- Field notes: typed and recorded, private unless shared ---- */}
-      <SketchNotes sketch={s} owner={viewer === 'owner'} />
+      <div id="sec-notes"><SketchNotes sketch={s} owner={viewer === 'owner'} /></div>
 
-      {/* ---- Group 1: The scene ---- */}
-      {reference && (
-        <section className="ed-section">
-          <h2 className="ed-kicker m-0">The scene</h2>
-          <div className="grid gap-8 md:grid-cols-2 md:gap-14">
-            <div className="ed-bleed relative">
-              <img src={reference} alt="Reference photo" className="block w-full" />
-              <RuleOfThirdsGrid />
-            </div>
-            <div className="flex flex-col gap-5">
-              <div className="flex flex-col gap-1">
-                <span className="ed-caption">Reference photo</span>
-                <span className="font-heading text-xl font-bold">{s.title || 'Untitled sketch'}</span>
-                {s.location?.label && (
-                  <span className="inline-flex items-center gap-1.5 text-base">
-                    <Icon name="location" size={14} className="text-[var(--pin-active)]" /> {s.location.label}
-                  </span>
-                )}
-              </div>
-              {scenePaints.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <span className="ed-caption">Scene · closest paint</span>
-                  <PaletteBars paints={scenePaints} approx />
-                </div>
-              )}
-              {viewer === 'owner' && (s.scene?.scene_type || s.scene?.summary || s.focal_regions?.length > 0) && (
-                <div className="flex flex-col">
-                  <h3 className="m-0 font-sans text-lg font-normal">Scene analysis</h3>
-                  <dl className="m-0">
-                    {s.scene?.scene_type && <div className="ed-row"><dt>Scene type</dt><dd>{sceneTypeLabel[s.scene.scene_type] || cap(s.scene.scene_type)}</dd></div>}
-                    {s.scene?.summary && <div className="ed-row"><dt>Summary</dt><dd>{s.scene.summary}</dd></div>}
-                    {s.focal_regions?.length > 0 && (
-                      <div className="ed-row"><dt>Focal areas</dt><dd>{s.focal_regions.map((r, i) => `${i + 1} ${r.label}`).join(', ')}</dd></div>
-                    )}
-                  </dl>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ---- Group 2: The plan ---- */}
-      {reference && (s.marks?.length > 0 || carried.length > 0 || s.plan_short?.length > 0 || ideas.length > 0) && (
-        <section className="ed-section">
-          <h2 className="ed-kicker m-0">The composition plan</h2>
-          <div className="grid gap-8 md:grid-cols-2 md:gap-14">
-            <PlanImage ref={planImageRef} src={reference} marks={s.marks || []} highlight={lit?.ids || []} />
-            <div className="flex flex-col">
-              {ideas.length > 0 && (
-                <div className="flex flex-col gap-2 pb-4">
-                  <h3 className="m-0 font-sans text-lg font-normal">Ideas from your photo</h3>
-                  <ul className="m-0 flex flex-col gap-1.5 pl-0">
-                    {ideas.map((t) => (
-                      <li key={t.name} className="flex gap-2 text-sm leading-snug">
-                        <span aria-hidden="true">•</span>
-                        <span className="flex-1">{cap(t.tip)}</span>
-                        {bookmarked.has(bookmarkKey('scene', t.name)) && <Icon name="bookmark-filled" size={14} className="mt-0.5 shrink-0" aria-label="Bookmarked" />}
-                      </li>
-                    ))}
-                  </ul>
-                  {!s.final_sketch_url && (
-                    <>
-                      <p className="ed-note m-0">What caught your eye first? Outline it, and ideas will build on it.</p>
-                      <Button variant="editorial" size="sm" className="self-start" onClick={openEdit}>Back to sketching</Button>
-                    </>
-                  )}
-                </div>
-              )}
-              {(carried.length > 0 || !ideas.length) && <h3 className="m-0 font-sans text-lg font-normal">Design principles</h3>}
-              {viewer === 'owner' && carried.length > 0 && (
-                <p className="ed-note m-0 pb-2">Your strokes, read back as principles. Tap a principle or a tip to see its strokes. Your bookmarked tips are marked.</p>
-              )}
-              <dl className="m-0">
-                {viewer === 'owner' && carried.map((p) => (
-                  <div key={p.principle} className={`ed-row ${isLit(`p:${p.principle}`) ? '-mx-2 bg-[var(--ed-lit-bg)] px-2' : ''}`}>
-                    <dt>
-                      <button type="button" onClick={() => light(`p:${p.principle}`, p.mark_ids)}
-                        aria-pressed={isLit(`p:${p.principle}`)} className="hover:text-ink">
-                        {p.principle}
-                      </button>
-                    </dt>
-                    <dd className="flex flex-col gap-1">
-                      {p.why && <span>{p.why}</span>}
-                      {principleTips(s.plan_read, p).map((t, i) => {
-                        const on = bookmarked.has(bookmarkKey(p.principle, t.name))
-                        const key = `t:${p.principle}:${i}`
-                        return (
-                          <button key={t.name} type="button" onClick={() => light(key, t.ids)} aria-pressed={isLit(key)}
-                            className={`ed-note flex items-start gap-2 text-left ${
-                              isLit(key) ? '-ml-2 bg-[var(--ed-lit-bg)] py-1 pl-2 pr-2 text-ink'
-                                : on ? '-ml-2 bg-[var(--ed-field-bg)] py-1 pl-2 pr-2 text-ink/80' : 'hover:text-ink'}`}>
-                            {/* A tip is a gentle question under the why; its label is not shown. */}
-                            <span aria-hidden="true">•</span>
-                            <span className="flex-1">{cap(t.tip)}</span>
-                            {on && <Icon name="bookmark-filled" size={14} className="mt-0.5 shrink-0" aria-label="Bookmarked" />}
-                          </button>
-                        )
-                      })}
-                    </dd>
-                  </div>
-                ))}
-                {viewer !== 'owner' && s.plan_short?.length > 0 && (
-                  <div className="ed-row"><dt>Focus</dt><dd>{s.plan_short.join(', ')}</dd></div>
-                )}
-                {s.marks?.length > 0 && (
-                  <div className="ed-row"><dt>Strokes</dt><dd>{s.marks.filter((m) => !m.erased).length} on the cropped photo</dd></div>
-                )}
-              </dl>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ---- The value and colour studies: each only when the sketcher used that tab ---- */}
-      <ValueSection sketch={s} />
-      <ColorSection sketch={s} reference={reference} />
-
-      {/* ---- Group 3: The sketch: progress sketches, the final, feedback ---- */}
+      {/* ---- Group 3: The sketch: progress sketches, the final, feedback.
+          Right after the notes (December 8, 2026): the result first, then
+          how it was planned. ---- */}
       {(uploads.length > 0 || viewer === 'owner') && (
-        <section ref={sketchGroupRef} className="ed-section scroll-mt-6">
+        <section ref={sketchGroupRef} id="sec-feedback" className="ed-section scroll-mt-6">
           <h2 className="ed-kicker m-0">The sketch</h2>
           {uploads.length === 0 ? (
             <button type="button" onClick={() => setUploading({})}
@@ -678,9 +575,126 @@ export default function SketchDetail() {
         </section>
       )}
 
+      {/* ---- Group 1: The scene ---- */}
+      {reference && (
+        <section id="sec-plan" className="ed-section">
+          <h2 className="ed-kicker m-0">The scene</h2>
+          <div className="grid gap-8 md:grid-cols-2 md:gap-14">
+            <div className="ed-bleed relative">
+              <img src={reference} alt="Reference photo" className="block w-full" />
+              <RuleOfThirdsGrid />
+            </div>
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-1">
+                <span className="ed-caption">Reference photo</span>
+                <span className="font-heading text-xl font-bold">{s.title || 'Untitled sketch'}</span>
+                {s.location?.label && (
+                  <span className="inline-flex items-center gap-1.5 text-base">
+                    <Icon name="location" size={14} className="text-[var(--pin-active)]" /> {s.location.label}
+                  </span>
+                )}
+              </div>
+              {scenePaints.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <span className="ed-caption">Scene · closest paint</span>
+                  <PaletteBars paints={scenePaints} approx />
+                </div>
+              )}
+              {viewer === 'owner' && (s.scene?.scene_type || s.scene?.summary || s.focal_regions?.length > 0) && (
+                <div className="flex flex-col">
+                  <h3 className="m-0 font-sans text-lg font-normal">Scene analysis</h3>
+                  <dl className="m-0">
+                    {s.scene?.scene_type && <div className="ed-row"><dt>Scene type</dt><dd>{sceneTypeLabel[s.scene.scene_type] || cap(s.scene.scene_type)}</dd></div>}
+                    {s.scene?.summary && <div className="ed-row"><dt>Summary</dt><dd>{s.scene.summary}</dd></div>}
+                    {s.focal_regions?.length > 0 && (
+                      <div className="ed-row"><dt>Focal areas</dt><dd>{s.focal_regions.map((r, i) => `${i + 1} ${r.label}`).join(', ')}</dd></div>
+                    )}
+                  </dl>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ---- Group 2: The plan ---- */}
+      {reference && (s.marks?.length > 0 || carried.length > 0 || s.plan_short?.length > 0 || ideas.length > 0) && (
+        <section className="ed-section">
+          <h2 className="ed-kicker m-0">The composition plan</h2>
+          <div className="grid gap-8 md:grid-cols-2 md:gap-14">
+            <PlanImage ref={planImageRef} src={reference} marks={s.marks || []} highlight={lit?.ids || []} />
+            <div className="flex flex-col">
+              {ideas.length > 0 && (
+                <div className="flex flex-col gap-2 pb-4">
+                  <h3 className="m-0 font-sans text-lg font-normal">Ideas from your photo</h3>
+                  <ul className="m-0 flex flex-col gap-1.5 pl-0">
+                    {ideas.map((t) => (
+                      <li key={t.name} className="flex gap-2 text-sm leading-snug">
+                        <span aria-hidden="true">•</span>
+                        <span className="flex-1">{cap(t.tip)}</span>
+                        {bookmarked.has(bookmarkKey('scene', t.name)) && <Icon name="bookmark-filled" size={14} className="mt-0.5 shrink-0" aria-label="Bookmarked" />}
+                      </li>
+                    ))}
+                  </ul>
+                  {!s.final_sketch_url && (
+                    <>
+                      <p className="ed-note m-0">What caught your eye first? Outline it, and ideas will build on it.</p>
+                      <Button variant="editorial" size="sm" className="self-start" onClick={openEdit}>Back to sketching</Button>
+                    </>
+                  )}
+                </div>
+              )}
+              {(carried.length > 0 || !ideas.length) && <h3 className="m-0 font-sans text-lg font-normal">Design principles</h3>}
+              {viewer === 'owner' && carried.length > 0 && (
+                <p className="ed-note m-0 pb-2">Your strokes, read back as principles. Tap a principle or a tip to see its strokes. Your bookmarked tips are marked.</p>
+              )}
+              <dl className="m-0">
+                {viewer === 'owner' && carried.map((p) => (
+                  <div key={p.principle} className={`ed-row ${isLit(`p:${p.principle}`) ? '-mx-2 bg-[var(--ed-lit-bg)] px-2' : ''}`}>
+                    <dt>
+                      <button type="button" onClick={() => light(`p:${p.principle}`, p.mark_ids)}
+                        aria-pressed={isLit(`p:${p.principle}`)} className="hover:text-ink">
+                        {p.principle}
+                      </button>
+                    </dt>
+                    <dd className="flex flex-col gap-1">
+                      {p.why && <span>{p.why}</span>}
+                      {principleTips(s.plan_read, p).map((t, i) => {
+                        const on = bookmarked.has(bookmarkKey(p.principle, t.name))
+                        const key = `t:${p.principle}:${i}`
+                        return (
+                          <button key={t.name} type="button" onClick={() => light(key, t.ids)} aria-pressed={isLit(key)}
+                            className={`ed-note flex items-start gap-2 text-left ${
+                              isLit(key) ? '-ml-2 bg-[var(--ed-lit-bg)] py-1 pl-2 pr-2 text-ink'
+                                : on ? '-ml-2 bg-[var(--ed-field-bg)] py-1 pl-2 pr-2 text-ink/80' : 'hover:text-ink'}`}>
+                            {/* A tip is a gentle question under the why; its label is not shown. */}
+                            <span aria-hidden="true">•</span>
+                            <span className="flex-1">{cap(t.tip)}</span>
+                            {on && <Icon name="bookmark-filled" size={14} className="mt-0.5 shrink-0" aria-label="Bookmarked" />}
+                          </button>
+                        )
+                      })}
+                    </dd>
+                  </div>
+                ))}
+                {viewer !== 'owner' && s.plan_short?.length > 0 && (
+                  <div className="ed-row"><dt>Focus</dt><dd>{s.plan_short.join(', ')}</dd></div>
+                )}
+                {s.marks?.length > 0 && (
+                  <div className="ed-row"><dt>Strokes</dt><dd>{s.marks.filter((m) => !m.erased).length} on the cropped photo</dd></div>
+                )}
+              </dl>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ---- The value and colour studies: one section, a tab each (December 8, 2026) ---- */}
+      <StudiesSection sketch={s} reference={reference} id="sec-studies" />
+
       {/* ---- Where it was drawn ---- */}
       {s.location && (
-        <section className="ed-section">
+        <section id="sec-place" className="ed-section">
           <div className="ed-section-head">
             <h2 className="ed-kicker m-0">Where it was drawn</h2>
             {s.location && (
@@ -699,7 +713,7 @@ export default function SketchDetail() {
       )}
 
       {/* ---- Comments ---- */}
-      {final && <Comments sketchId={s.id} viewer={viewer} userId={user?.id} />}
+      {final && <div id="sec-comments"><Comments sketchId={s.id} viewer={viewer} userId={user?.id} /></div>}
 
       {/* ---- Other sketches near here ---- */}
       {s.location && (

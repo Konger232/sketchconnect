@@ -670,6 +670,9 @@
 
   /* GRID / MAP tabs (SketchListMapView): a red underline on the picked one. */
   .ed-tabs        { @apply flex items-end gap-8 border-b border-ink/10; }
+  /* A row that scrolls sideways without a scrollbar (SectionNav). */
+  .sc-noscrollbar { scrollbar-width: none; }
+  .sc-noscrollbar::-webkit-scrollbar { display: none; }
   .ed-tab         { @apply -mb-px flex flex-col gap-2 px-0.5 pt-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink/50; }
   .ed-tab::after  { content: ''; display: block; height: 2px; background: transparent; }
   .ed-tab[aria-selected='true']        { @apply text-ink; }
