@@ -8,7 +8,7 @@ import PhotoDropzone from '../components/common/PhotoDropzone'
 import ToolRow from '../components/analysis/ToolRow'
 import ImagePanel from '../components/analysis/ImagePanel'
 import Fade from '../components/analysis/Fade'
-import { DEFAULT_MARK_COLOR, DEFAULT_MARK_SIZE, MarkRail, MarksLayer, useMarkDrawing } from '../components/analysis/Marks'
+import { DEFAULT_MARK_COLOR, DEFAULT_MARK_SIZE, MARK_COLORS, MarkRail, MarksLayer, useMarkDrawing } from '../components/analysis/Marks'
 import { useCropFrame } from '../components/analysis/useCropFrame'
 import { useColorTool, useValueTool } from '../components/analysis/useStudyTools'
 import StageStrip from '../components/analysis/StageStrip'
@@ -86,6 +86,8 @@ const TOOLS = [
   { key: 'details', label: 'More' },
 ]
 
+const MARK_COLOR_KEY = 'sc.outlineColor'
+
 // The phone's position now, or null when it can't be had within 10 seconds.
 function devicePosition() {
   if (!navigator.geolocation) return Promise.resolve(null)
@@ -141,12 +143,21 @@ export default function Capture() {
   const [markTool, setMarkTool] = useState('pen')
   const [markSize, setMarkSize] = useState(DEFAULT_MARK_SIZE)
   // One colour for every stroke: picking another redraws them all.
-  const [markColor, setMarkColor] = useState(DEFAULT_MARK_COLOR)
+  // The outline color the sketcher last picked, kept on this device.
+  const [markColor, setMarkColor] = useState(() => {
+    try {
+      const saved = localStorage.getItem(MARK_COLOR_KEY)
+      return MARK_COLORS.some((c) => c.key === saved) ? saved : DEFAULT_MARK_COLOR
+    } catch { return DEFAULT_MARK_COLOR }
+  })
   const drawing = useMarkDrawing(svgRef, { enabled: tool === 'outline', tool: markTool, size: markSize, color: markColor })
   const markTools = {
     tool: markTool, onToolChange: setMarkTool,
     size: markSize, onSizeChange: setMarkSize,
-    color: markColor, onColorChange: (key) => { setMarkColor(key); drawing.recolor(key) },
+    color: markColor, onColorChange: (key) => {
+      setMarkColor(key); drawing.recolor(key)
+      try { localStorage.setItem(MARK_COLOR_KEY, key) } catch { /* private mode: the choice lasts this visit */ }
+    },
     count: drawing.count, canUndo: drawing.canUndo, onUndo: drawing.undo,
   }
 
