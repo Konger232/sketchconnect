@@ -10,6 +10,7 @@ import { shrinkPhoto } from '../../lib/shrinkPhoto'
 import { imageUrl as mediaUrl } from '../../lib/media'
 import Dock from './Dock'
 import RightsNote from './RightsNote'
+import { useAuth } from './AuthContext'
 
 /**
  * Upload sketch (design doc, item 38): the black modal from New Sketch,
@@ -36,6 +37,7 @@ import RightsNote from './RightsNote'
 const MAX_UPLOADS = 10 // features/sketches/router.py MAX_SKETCH_UPLOADS
 
 export default function UploadSketchModal({ sketch, upload = null, imageUrl, onClose, onDone }) {
+  const { profile } = useAuth()
   const hasFinal = Boolean(sketch.final_sketch_url)
   const pending = sketch.critique_status === 'pending'
   // The uploads already on the sketch, in their order: { key, uploadId, preview }.
@@ -296,9 +298,9 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
                 {admired.length ? 'Edit admired sketchers' : 'Add admired sketchers'}
               </button>
               <p className="text-sm text-sc-text3">The coach never writes as another artist. Your admired sketchers only tell it what you're reaching for.</p>
-              <RightsNote dark />
             </div>
           )}
+          <RightsNote dark name={profile?.display_name || profile?.username} />
           {finalBlocked && <p className="text-base text-sc-text3">Feedback on your last final sketch is still on its way. Save these as progress sketches now, or wait a minute.</p>}
           {error && <p className="text-base text-accent">{error}</p>}
         </div>
