@@ -827,14 +827,16 @@ export default function Capture() {
       />
     )
   } else if (tool === 'tips') {
-    const ideasButton = (label) => (
+    // Today's ideas used up: the message takes the button's place.
+    const ideasButton = (label) => ideasLimit ? (
+      <p className="m-0 text-sm text-sc-text3">{ideasLimit}</p>
+    ) : (
       <Button variant="secondaryOnDark" className="self-start" onClick={getIdeas} disabled={!sketchId || asking || reading}>
         <span className="flex items-center gap-2"><Icon name="sparkle" size={16} />{label}</span>
       </Button>
     )
     panel = (
       <div className="sc-panel-body">
-        {ideasLimit && <p className="sc-body mb-3 text-sc-text3">{ideasLimit}</p>}
         {planStatus === 'pending' || asking ? (
           <p className="sc-body animate-pulse">Looking at what you've drawn. Ideas in a few seconds.</p>
         ) : planStatus === 'failed' ? (
