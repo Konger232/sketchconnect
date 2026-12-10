@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal, get_db
 from app.core.auth import get_current_sketcher_id
+from app.core import ai_limits
 from app.core.models import Sketch
 from app.features.critique_agent.service import run_critique
 
@@ -25,7 +26,13 @@ router = APIRouter(prefix="/api", tags=["critique"])
 
 
 def start_critique(db: Session, sketch: Sketch, background_tasks: BackgroundTasks) -> None:
-    """Mark the sketch as pending and queue the critique call."""
+    """Mark the sketch as pending and queue the critique call. With today's
+    feedback used up (ai_limits.py), the status is "limit" instead: the
+    sketch page says so, and Try again works the next day."""
+    if not ai_limits.allowed(db, sketch.sketcher_id, "feedback"):
+        sketch.critique_status = "limit"
+        db.commit()
+        return
     sketch.critique_status = "pending"
     db.commit()
     background_tasks.add_task(_run_critique_in_background, sketch.id)
@@ -44,6 +51,7 @@ def _run_critique_in_background(sketch_id: str) -> None:
         try:
             run_critique(db, sketch)
             sketch.critique_status = "done"
+            ai_limits.count(db, sketch.sketcher_id, "feedback")  # its own session
         except Exception:
             logger.exception("Critique call failed for sketch %s", sketch_id)
             db.rollback()
@@ -68,5 +76,6 @@ async def critique(
         raise HTTPException(404, "Sketch not found")
     if sketch.critique_status == "pending":
         return {"critique_status": "pending"}
+    ai_limits.require(db, sketcher_id, "feedback")
     start_critique(db, sketch, background_tasks)
     return {"critique_status": "pending"}

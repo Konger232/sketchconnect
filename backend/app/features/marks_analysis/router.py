@@ -37,6 +37,7 @@ from app.core.auth import get_current_sketcher_id
 from app.core.database import SessionLocal, get_db
 from app.core.models import Sketch
 from app.core import content_guard, storage
+from app.core import ai_limits
 from app.features.marks_analysis import service
 
 pillow_heif.register_heif_opener()
@@ -94,6 +95,7 @@ async def read_now(db: Session, sketch: Sketch) -> bool:
     # The plan image is drawn on the photo already loaded, at coaching size.
     plan = await run_in_threadpool(service.build_plan, sketch, service.resize_if_needed(photo, COACHING_MAX_DIMENSION))
     result, raw_text = await run_in_threadpool(service.analyze, photo, sketch, plan)
+    ai_limits.count(db, sketch.sketcher_id, "ideas")  # a paid call, whatever happens next
     result["fingerprint"] = fingerprint
 
     # The sketcher may have changed the photo, crop, strokes or media while
@@ -210,6 +212,9 @@ async def read_plan(
     await run_in_threadpool(check_capture_photo, db, sketch, sketcher_id)
     if media is not None:
         _save_media(db, sketch, [m.strip() for m in media.split(",") if m.strip()])
+    # Today's limit, only when this read will call the AI (not the cache).
+    if (sketch.cached_scene_analysis or {}).get("fingerprint") != service.fingerprint(sketch):
+        ai_limits.require(db, sketcher_id, "ideas")
     sketch.plan_status = "pending"
     db.commit()
     sid = str(sketch.id)

@@ -164,6 +164,8 @@ def read_kit_photo(body: KitReadRequest, db: Session = Depends(get_db), sketcher
         raise HTTPException(404, "No bag photo there")
     from app.core import content_guard
     content_guard.require_clean(db, [photos[body.photo]], sketcher_id)  # the backstop
+    from app.core import ai_limits
+    ai_limits.require(db, sketcher_id, "kit")
     try:
         full = ImageOps.exif_transpose(storage.open_image(photos[body.photo])).convert("RGB")
     except Exception:
@@ -201,6 +203,7 @@ def read_kit_photo(body: KitReadRequest, db: Session = Depends(get_db), sketcher
     except Exception as exc:
         print(f"[kit] reading failed: {exc}")
         raise HTTPException(502, "Could not read the tools right now. Try again, or add them by hand.")
+    ai_limits.count(db, sketcher_id, "kit")  # one per photo, even when read twice to turn it
 
     for item in db.query(KitItem).filter(KitItem.sketcher_id == sketcher_id, KitItem.source == "ai").all():
         if (item.spot or {}).get("photo") == body.photo:

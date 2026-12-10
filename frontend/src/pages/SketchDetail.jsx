@@ -294,8 +294,9 @@ export default function SketchDetail() {
       form.append('sketch_id', s.id)
       await api.post('/api/critique', form)
       setS((x) => ({ ...x, critique_status: 'pending' }))
-    } catch {
-      setActionError('Could not start feedback right now.')
+    } catch (err) {
+      const detail = err?.response?.data?.detail
+      setActionError(typeof detail === 'string' ? detail : 'Could not start feedback right now.')
     }
   }
 
@@ -540,6 +541,12 @@ export default function SketchDetail() {
                   <div className="flex flex-col gap-1 border-l-2 border-ink pl-4">
                     <span className="text-lg font-semibold">Feedback on its way…</span>
                     <span className="text-sm text-ink/70">Your sketch is being read against your photo and plan. This takes about a minute. You can leave this page; it waits here.</span>
+                  </div>
+                )}
+                {viewer === 'owner' && !critiquePending && final && s.critique_status === 'limit' && (
+                  <div className="flex flex-col items-start gap-2">
+                    <span className="text-base text-ink/70">That's all the feedback for today. Ask again tomorrow.</span>
+                    <Button variant="editorial" size="sm" onClick={retryFeedback}>Get feedback</Button>
                   </div>
                 )}
                 {viewer === 'owner' && !critiquePending && final && s.critique_status === 'failed' && (

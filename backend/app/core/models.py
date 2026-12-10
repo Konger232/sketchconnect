@@ -9,7 +9,7 @@ local users table to keep in sync.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Column, String, Text, DateTime, ForeignKey, Boolean, JSON, Integer
+from sqlalchemy import Column, String, Text, DateTime, Date, ForeignKey, Boolean, JSON, Integer
 from sqlalchemy.dialects.postgresql import UUID
 from geoalchemy2 import Geography
 
@@ -486,3 +486,16 @@ class ContentCheck(Base):
     scores = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ---- daily limits on AI calls (December 10, 2026) ----
+
+class AiUsage(Base):
+    """How many paid AI calls one sketcher made of one kind on one day
+    (Bangkok time). app/core/ai_limits.py reads and counts it."""
+    __tablename__ = "ai_usage"
+
+    sketcher_id = Column(UUID(as_uuid=False), primary_key=True)
+    kind = Column(String, primary_key=True)            # ideas | feedback | kit
+    day = Column(Date, primary_key=True)
+    count = Column(Integer, nullable=False, default=0)
