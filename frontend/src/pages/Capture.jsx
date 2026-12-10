@@ -710,12 +710,15 @@ export default function Capture() {
       // (the read runs the photo check first); otherwise just the check.
       // A refused photo is not kept.
       if (!failure && !locked) {
-        if (planStale) await api.post(`/api/sketches/${sketchId}/read-plan`, readForm())
+        // Today's ideas used up: the strokes are saved, so just the check.
+        if (planStale && !ideasLimit) await api.post(`/api/sketches/${sketchId}/read-plan`, readForm())
         else await api.post(`/api/sketches/${sketchId}/photo-check`)
       }
     } catch (err) {
       if (photoRemoved(err)) { setClosing(false); return }
-      failure = { err }
+      // The read was refused for today's limit (after the photo check and
+      // with everything saved): nothing failed, so leave.
+      if (err?.response?.status !== 429) failure = { err }
     } finally {
       setClosing(false)
     }
@@ -846,12 +849,17 @@ export default function Capture() {
           </>
         ) : sketch?.plan_read ? (
           <>
-            {planStale && (
+            {planStale && (ideasLimit ? (
+              <div className="mb-4 flex flex-col gap-1">
+                <p className="sc-body m-0 text-sc-text3">{ideasLimit}</p>
+                <p className="sc-body m-0 text-sc-text3">From your earlier strokes.</p>
+              </div>
+            ) : (
               <div className="mb-4 flex items-center justify-between gap-3">
                 <p className="sc-body m-0 text-sc-text3">From your earlier strokes.</p>
                 {ideasButton('Fresh ideas')}
               </div>
-            )}
+            ))}
             <AIGuidance
             sketchId={sketchId}
             savedChoices={sketch.session_choices || []}
