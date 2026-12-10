@@ -295,8 +295,9 @@ export default function SketchDetail() {
       await api.post('/api/critique', form)
       setS((x) => ({ ...x, critique_status: 'pending' }))
     } catch (err) {
-      const detail = err?.response?.data?.detail
-      setActionError(typeof detail === 'string' ? detail : 'Could not start feedback right now.')
+      // Today's feedback is used up: the Feedback section already says so.
+      if (err?.response?.status === 429) { setS((x) => ({ ...x, critique_status: 'limit' })); return }
+      setActionError('Could not start feedback right now.')
     }
   }
 

@@ -605,14 +605,18 @@ export default function Capture() {
   // Get ideas, in Tips (December 3, 2026): the plan as it is now is read
   // while the sketcher stays here. Only when asked, or on the way out.
   const [asking, setAsking] = useState(false)
+  const [ideasLimit, setIdeasLimit] = useState(null)
   async function getIdeas() {
     if (!navigator.onLine) { setError(OFFLINE_MESSAGE); return }
     setAsking(true)
     setError(null)
+    setIdeasLimit(null)
     try {
       if (!(await readPlan())) setError(saveFailed(null))
     } catch (err) {
-      if (!photoRemoved(err)) setError(saveFailed(err))
+      // Today's ideas are used up (ai_limits.py): said in Tips, not as an error.
+      if (err?.response?.status === 429) setIdeasLimit(err.response.data?.detail || "That's all the ideas for today. More tomorrow.")
+      else if (!photoRemoved(err)) setError(saveFailed(err))
     } finally {
       setAsking(false)
     }
@@ -830,6 +834,7 @@ export default function Capture() {
     )
     panel = (
       <div className="sc-panel-body">
+        {ideasLimit && <p className="sc-body mb-3 text-sc-text3">{ideasLimit}</p>}
         {planStatus === 'pending' || asking ? (
           <p className="sc-body animate-pulse">Looking at what you've drawn. Ideas in a few seconds.</p>
         ) : planStatus === 'failed' ? (
