@@ -1029,9 +1029,16 @@ export default function Capture() {
               {closing ? 'Saving…' : 'Done'}
             </Button>
           ) : (
-            <Button variant="action" onClick={handleUpload} disabled={(!sketchId && !pendingPhoto) || uploading || reading}>
-              {reading ? 'Saving…' : 'Upload sketch'}
-            </Button>
+            <>
+              {/* Done: save and back to the sketch page, as Close does
+                  (December 10, 2026). Upload sketch adds photos of the sketch. */}
+              <Button variant="secondaryOnDark" onClick={requestClose} disabled={closing || uploading || reading || (!sketchId && !pendingPhoto)}>
+                {closing ? 'Saving…' : 'Done'}
+              </Button>
+              <Button variant="action" onClick={handleUpload} disabled={(!sketchId && !pendingPhoto) || uploading || reading}>
+                {reading ? 'Saving…' : 'Upload sketch'}
+              </Button>
+            </>
           )}
         </div>
         )}>
