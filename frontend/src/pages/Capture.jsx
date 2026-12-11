@@ -1020,7 +1020,7 @@ export default function Capture() {
         <div className="sc-footer sc-footer-pinned">
           {/* Everything saves as you go. Delete is the trash can, top right.
               An error sits here, beside Done, where it is always in view. */}
-          {error && <p role="alert" className="mr-auto text-sm leading-snug text-accent">{error}</p>}
+          {locked && error && <p role="alert" className="mr-auto text-sm leading-snug text-accent">{error}</p>}
           {/* A sketch with its final only has details left to edit: Done
               saves them and returns to the sketch page, as Close does
               (December 8, 2026). Upload sketch is for sketches in progress. */}
@@ -1034,9 +1034,12 @@ export default function Capture() {
                   (December 10, 2026). Upload sketch adds photos of the sketch. */}
               {/* Upload sketch is dark, so Done stays the one yellow button
                   (December 12, 2026). */}
-              <Button variant="secondaryOnDark" onClick={handleUpload} disabled={(!sketchId && !pendingPhoto) || uploading || reading}>
+              {/* Upload sketch sits at the left of the footer, Done at the right
+                  (December 12, 2026); an error goes between, beside Done. */}
+              <Button variant="secondaryOnDark" className="mr-auto" onClick={handleUpload} disabled={(!sketchId && !pendingPhoto) || uploading || reading}>
                 {reading ? 'Saving…' : 'Upload sketch'}
               </Button>
+              {error && <p role="alert" className="text-sm leading-snug text-accent">{error}</p>}
               <Button variant="action" onClick={requestClose} disabled={closing || uploading || reading || (!sketchId && !pendingPhoto)}>
                 {closing ? 'Saving…' : 'Done'}
               </Button>
