@@ -39,7 +39,7 @@ import useWakeLock from '../lib/useWakeLock'
  * A saved sketch opens here too (/sketches/:sketchId/edit): its photo,
  * crop, strokes and media come back. Changing the photo, crop or strokes
  * asks first, as the plan is read again. Once the final sketch is in, the
- * plan is locked: only More (the details) and Tips stay open.
+ * plan is locked: only Journal (the details) and Tips stay open.
  */
 
 // A photo created this recently counts as just taken with the camera: the
@@ -83,7 +83,7 @@ const TOOLS = [
   { key: 'value', label: 'Value Study', short: 'Value', icon: 'value-tiles' },
   { key: 'tips', label: 'Tips', icon: 'sparkle' },
   // Details and everything else: the title, location, notes, media, sharing.
-  { key: 'details', label: 'More' },
+  { key: 'details', label: 'Journal' },
 ]
 
 const MARK_COLOR_KEY = 'sc.outlineColor'
@@ -1032,7 +1032,9 @@ export default function Capture() {
             <>
               {/* Done: save and back to the sketch page, as Close does
                   (December 10, 2026). Upload sketch adds photos of the sketch. */}
-              <Button variant="action" onClick={handleUpload} disabled={(!sketchId && !pendingPhoto) || uploading || reading}>
+              {/* Upload sketch is dark, so Done stays the one yellow button
+                  (December 12, 2026). */}
+              <Button variant="secondaryOnDark" onClick={handleUpload} disabled={(!sketchId && !pendingPhoto) || uploading || reading}>
                 {reading ? 'Saving…' : 'Upload sketch'}
               </Button>
               <Button variant="action" onClick={requestClose} disabled={closing || uploading || reading || (!sketchId && !pendingPhoto)}>
