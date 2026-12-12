@@ -12,6 +12,11 @@ begin
                  where table_name = 'sketches' and column_name = 'reflection') then
     alter table sketches add column reflection text;
 
+    -- Voice reflections are sketch_notes of kind 'reflection'.
+    alter table sketch_notes drop constraint if exists sketch_notes_kind_check;
+    alter table sketch_notes add constraint sketch_notes_kind_check
+      check (kind in ('voice', 'clip', 'reflection'));
+
     update sketch_notes set kind = 'reflection'
     where kind = 'voice'
       and sketch_id in (select id from sketches where notes_shared = false);

@@ -661,7 +661,7 @@ create table if not exists sketch_notes (
   id uuid primary key default gen_random_uuid(),
   sketch_id uuid not null references sketches (id) on delete cascade,
   sketcher_id uuid not null references auth.users (id) on delete cascade,
-  kind text not null check (kind in ('voice', 'clip')),
+  kind text not null check (kind in ('voice', 'clip', 'reflection')),
   file_name text not null,
   content_type text not null,
   duration_s integer,
@@ -815,6 +815,11 @@ begin
                  where table_name = 'sketches' and column_name = 'reflection') then
     alter table sketches add column reflection text;
 
+    -- Voice reflections are sketch_notes of kind 'reflection'.
+    alter table sketch_notes drop constraint if exists sketch_notes_kind_check;
+    alter table sketch_notes add constraint sketch_notes_kind_check
+      check (kind in ('voice', 'clip', 'reflection'));
+
     update sketch_notes set kind = 'reflection'
     where kind = 'voice'
       and sketch_id in (select id from sketches where notes_shared = false);
@@ -823,3 +828,4 @@ begin
     where notes_shared = false
       and field_notes is not null and btrim(field_notes) <> '';
   end if;
+end $$;
