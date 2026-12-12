@@ -265,8 +265,10 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
       <Dock open={sheetOpen} setOpen={setSheetOpen} label="the panel"
         footer={(
           <div className="sc-footer">
-            {!upload && shown && (
-              <Button variant="secondaryOnDark" className="mr-auto" onClick={takePhoto} disabled={sending || n >= room}>{touch ? 'Take another' : 'Add more'}</Button>
+            {/* More photos of the sketch, only while none is the final
+                (December 12, 2026). Camera on a phone, files on a computer. */}
+            {!upload && shown && !finalKey && (
+              <Button variant="secondaryOnDark" className="mr-auto" onClick={takePhoto} disabled={sending || n >= room}>Upload more sketches</Button>
             )}
             {!upload && !shown && (
               <Button variant="secondaryOnDark" className="mr-auto" onClick={() => libraryRef.current?.click()}>From library</Button>
