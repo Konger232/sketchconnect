@@ -65,9 +65,10 @@ router = APIRouter(prefix="/api", tags=["sketches"])
 
 
 def _notes_text(s: Sketch, viewer_id: str | None) -> str | None:
-    """The typed field notes, for their sketcher, or for others when the
-    sketcher shares their notes (sketches.notes_shared, November 20, 2026)."""
-    return s.field_notes if (s.notes_shared or (viewer_id and viewer_id == s.sketcher_id)) else None
+    """The typed field notes. They follow the sketch (December 12, 2026):
+    whoever may see the sketch reads them. The personal reflection is never
+    part of a sketch's response (notes/router.py, /reflection)."""
+    return s.field_notes
 
 
 def _shared_feedback(db: Session, sketch: Sketch) -> dict | None:
@@ -103,7 +104,6 @@ def _sketch_to_dict(s: Sketch, latest_critique: str | None = None, viewer_id: st
         "id": s.id,
         "title": s.title,
         "field_notes": _notes_text(s, s.sketcher_id if viewer_id is None else viewer_id),
-        "notes_shared": bool(s.notes_shared),
         "feedback_shared": bool(s.feedback_shared),
         # Inside the sketcher's home area: others see no location (share
         # captions leave the place out too).
@@ -154,7 +154,7 @@ CARD_COLUMNS = (
     Sketch.id, Sketch.sketcher_id, Sketch.title, Sketch.field_notes, Sketch.style, Sketch.scene_type,
     Sketch.reference_image_url, Sketch.final_sketch_url, Sketch.location, Sketch.location_label,
     Sketch.captured_at, Sketch.created_at, Sketch.visibility, Sketch.glazed, Sketch.final_at,
-    Sketch.notes_shared, Sketch.feedback_shared, Sketch.event_id, Sketch.location_hidden,
+    Sketch.feedback_shared, Sketch.event_id, Sketch.location_hidden,
 )
 
 # A sketch's date (October 30, 2026): once completed, when its final was
@@ -504,8 +504,6 @@ async def update_sketch(
         sketch.title = body.title
     if body.field_notes is not None:
         sketch.field_notes = body.field_notes
-    if body.notes_shared is not None:
-        sketch.notes_shared = body.notes_shared
     if body.feedback_shared is not None:
         sketch.feedback_shared = body.feedback_shared
     if "location" in body.model_fields_set:

@@ -3,13 +3,20 @@ The sketcher's own notes on a sketch (November 18, 2026): voice notes and
 short clips recorded on location, for what a sketch and a photo can't hold
 (the noise, the people, the light changing, a thought).
 
-Only the sketcher sees them. They are never shared, never on the public
-page, and not part of the critique. Files live in storage (core/storage.py)
-like the photos, and are sent only to their owner, through this router.
+The recordings are only ever sent to their owner. The voice notes' text is
+part of the field notes, which follow the sketch and which the coach reads
+(December 12, 2026). Files live in storage (core/storage.py) like the
+photos, and are sent only to their owner, through this router.
 
-  GET    /api/sketches/<id>/notes        { notes (oldest first), for_coach }
-  PUT    /api/sketches/<id>/notes/for-coach   { on }: the coach may read the voice notes' text
+The personal reflection (December 12, 2026) lives here too: the typed text
+(sketches.reflection) and voice reflections (kind 'reflection'). Only once
+the sketch has its final, only for its owner, never shared, never searched,
+never sent to the coach.
+
+  GET    /api/sketches/<id>/notes        { notes (oldest first) }, owner only
   POST   /api/sketches/<id>/notes        upload one (multipart: kind, file, duration_s)
+  GET    /api/sketches/<id>/reflection   { text }, owner only
+  PUT    /api/sketches/<id>/reflection   { text }, owner only, once the final is in
   GET    /api/notes/<note id>/file       the recording itself
   PATCH  /api/notes/<note id>            fix the text version
   DELETE /api/notes/<note id>            delete the note and its file
@@ -17,10 +24,9 @@ like the photos, and are sent only to their owner, through this router.
 A voice note gets a text version: the voice note transcription call sends
 the recording to Gemini in the background (prompts/transcribe.md).
 
-One switch per sketch (sketches.notes_for_coach, off by default): when on,
-the critique reads the voice notes' text as part of the journey
-(critique_agent/service.voice_notes_text). The recordings and the clips
-never leave this router.
+The critique reads the field notes' text (critique_agent/service.
+voice_notes_text), kind 'voice' only. The recordings and the clips never
+leave this router.
 """
 import logging
 import uuid
@@ -41,8 +47,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["notes"])
 
 PROMPTS = __import__("pathlib").Path(__file__).parent / "prompts"
-MAX_BYTES = {"voice": 15 * 1024 * 1024, "clip": 28 * 1024 * 1024}  # under Cloud Run's 32 MB a request
-MAX_SECONDS = {"voice": 3 * 60, "clip": 30}
+MAX_BYTES = {"voice": 15 * 1024 * 1024, "reflection": 15 * 1024 * 1024, "clip": 28 * 1024 * 1024}  # under Cloud Run's 32 MB a request
+MAX_SECONDS = {"voice": 3 * 60, "reflection": 3 * 60, "clip": 30}
+REFLECTION_LIMIT = 2000  # characters of typed reflection
+NO_FINAL = "Add your reflection once the final sketch is uploaded."
 # Clips are set aside (November 18, 2026) while it is decided whether a clip
 # belongs with the reference photo instead. Clips already stored still play
 # and can be deleted; set True to accept new ones.
@@ -61,11 +69,9 @@ def _out(n: SketchNote) -> dict:
 
 
 def shared_voice_notes(db: Session, sketch: Sketch) -> list[dict]:
-    """The voice notes' text, for others, when the sketcher shares their
-    notes (sketches.notes_shared, November 20, 2026). Text only: the
-    recordings never leave their owner."""
-    if not sketch.notes_shared:
-        return []
+    """The voice notes' text, for others: part of the field notes, which
+    follow the sketch (December 12, 2026). Text only: the recordings never
+    leave their owner. Kind 'voice' only, never a voice reflection."""
     rows = (db.query(SketchNote)
             .filter(SketchNote.sketch_id == sketch.id, SketchNote.kind == "voice",
                     SketchNote.transcript_status == "done", SketchNote.transcript.isnot(None), SketchNote.transcript != "")
@@ -92,19 +98,34 @@ def _my_note(db: Session, note_id: str, me: str) -> SketchNote:
 def list_notes(sketch_id: str, db: Session = Depends(get_db), me: str = Depends(get_current_sketcher_id)):
     s = _my_sketch(db, sketch_id, me)
     rows = db.query(SketchNote).filter(SketchNote.sketch_id == sketch_id).order_by(SketchNote.created_at.asc()).all()
-    return {"notes": [_out(n) for n in rows], "for_coach": bool(s.notes_for_coach)}
+    return {"notes": [_out(n) for n in rows]}
 
 
-class ForCoach(BaseModel):
-    on: bool
+# ---- the personal reflection (December 12, 2026) ----
+
+class ReflectionIn(BaseModel):
+    text: str
 
 
-@router.put("/sketches/{sketch_id}/notes/for-coach")
-def set_for_coach(sketch_id: str, body: ForCoach, db: Session = Depends(get_db), me: str = Depends(get_current_sketcher_id)):
+@router.get("/sketches/{sketch_id}/reflection")
+def get_reflection(sketch_id: str, db: Session = Depends(get_db), me: str = Depends(get_current_sketcher_id)):
+    """The owner's own reflection. Anyone else gets 404, as for a sketch
+    that isn't theirs."""
     s = _my_sketch(db, sketch_id, me)
-    s.notes_for_coach = body.on
+    return {"text": s.reflection or "", "available": bool(s.final_sketch_url)}
+
+
+@router.put("/sketches/{sketch_id}/reflection")
+def put_reflection(sketch_id: str, body: ReflectionIn, db: Session = Depends(get_db), me: str = Depends(get_current_sketcher_id)):
+    """Save the reflection, once the final is in. The content check runs on
+    commit (core/content_guard.py, as a note): a refused one is a 422."""
+    s = _my_sketch(db, sketch_id, me)
+    if not s.final_sketch_url:
+        raise HTTPException(409, NO_FINAL)
+    text = body.text.strip()[:REFLECTION_LIMIT]
+    s.reflection = text or None
     db.commit()
-    return {"for_coach": bool(s.notes_for_coach)}
+    return {"text": s.reflection or "", "available": True}
 
 
 @router.post("/sketches/{sketch_id}/notes")
@@ -117,20 +138,23 @@ async def add_note(
     db: Session = Depends(get_db),
     me: str = Depends(get_current_sketcher_id),
 ):
-    if kind not in ("voice", "clip"):
+    if kind not in ("voice", "clip", "reflection"):
         raise HTTPException(400, "A note is a voice note or a clip.")
     if kind == "clip" and not CLIPS:
         raise HTTPException(400, "Clips are not open yet. Record a voice note instead.")
-    _my_sketch(db, sketch_id, me)
+    s = _my_sketch(db, sketch_id, me)
+    if kind == "reflection" and not s.final_sketch_url:
+        raise HTTPException(409, NO_FINAL)
+    audio = kind in ("voice", "reflection")
     content_type = (file.content_type or "").split(";")[0].strip().lower()
-    want = "audio/" if kind == "voice" else "video/"
-    if not content_type.startswith(want) and not (kind == "voice" and content_type == "video/mp4"):
+    want = "audio/" if audio else "video/"
+    if not content_type.startswith(want) and not (audio and content_type == "video/mp4"):
         raise HTTPException(400, "That file is not a recording of the right kind.")
     data = await file.read()
     if not data:
         raise HTTPException(400, "The recording is empty.")
     if len(data) > MAX_BYTES[kind]:
-        raise HTTPException(413, "The recording is too large." if kind == "voice" else "The clip is too large. Keep it under 30 seconds.")
+        raise HTTPException(413, "The recording is too large." if audio else "The clip is too large. Keep it under 30 seconds.")
     if duration_s is not None:
         duration_s = max(0, min(int(duration_s), MAX_SECONDS[kind] + 5))
     name = f"note_{uuid.uuid4()}.{EXT.get(content_type, 'bin')}"
@@ -138,11 +162,11 @@ async def add_note(
     await run_in_threadpool(storage.save_bytes, name, data, content_type)
     note = SketchNote(sketch_id=sketch_id, sketcher_id=me, kind=kind, file_name=name, content_type=content_type,
                       duration_s=duration_s, size_bytes=len(data),
-                      transcript_status="pending" if kind == "voice" else None)
+                      transcript_status="pending" if audio else None)
     db.add(note)
     db.commit()
     db.refresh(note)
-    if kind == "voice":
+    if audio:
         background_tasks.add_task(_transcribe_in_background, note.id)
     return _out(note)
 

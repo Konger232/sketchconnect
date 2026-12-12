@@ -800,3 +800,26 @@ begin
     where id in (select distinct sketch_id from critique_responses);
   end if;
 end $$;
+
+-- Personal reflection (December 12, 2026): also in db/reflection.sql. Run once in the Supabase SQL
+-- editor, BEFORE deploying the backend that reads sketches.reflection.
+--
+-- 1. The reflection column: private to the sketch's owner.
+-- 2. Field notes now follow the sketch, so notes a sketcher kept private
+--    (notes_shared = false) move into that sketch's reflection, typed and
+--    recorded, and stay private. Safe to run again: the move only runs when
+--    the column is first added.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_name = 'sketches' and column_name = 'reflection') then
+    alter table sketches add column reflection text;
+
+    update sketch_notes set kind = 'reflection'
+    where kind = 'voice'
+      and sketch_id in (select id from sketches where notes_shared = false);
+
+    update sketches set reflection = field_notes, field_notes = null
+    where notes_shared = false
+      and field_notes is not null and btrim(field_notes) <> '';
+  end if;

@@ -32,7 +32,16 @@ class Sketch(Base):
     sketcher_id = Column(UUID(as_uuid=False), nullable=False, index=True)
 
     title = Column(String, nullable=True)
+    # Field notes: the place, the surroundings, what the sketcher saw. They
+    # follow the sketch: whoever can see it reads them, and the coach reads
+    # them (December 12, 2026; the share and coach switches are gone).
     field_notes = Column(Text, nullable=True)
+    # Personal reflection (December 12, 2026): what the sketcher wants to
+    # remember, written once the final is uploaded. Only its owner ever
+    # reads it: never in a sketch, card or public response, never in search
+    # or hashtags, never sent to the coach. Read and saved only through
+    # GET/PUT /api/sketches/{id}/reflection (features/notes/router.py).
+    reflection = Column(Text, nullable=True)
 
     style = Column(String, nullable=True)  # ink_and_wash | realistic | minimalist | reportage
     scene_type = Column(String, nullable=True)
@@ -115,6 +124,8 @@ class Sketch(Base):
     # (app/core/visibility.py). And whether the sketcher Glazed the final.
     visibility = Column(String, nullable=False, default="members", server_default="members")
     glazed = Column(Boolean, nullable=False, default=False, server_default="false")
+    # No longer read (December 12, 2026): the coach always reads the field
+    # notes, and they always follow the sketch. Kept so old rows load.
     # The sketcher lets the critique read the text of their voice notes
     # (November 18, 2026). Off unless they turn it on.
     notes_for_coach = Column(Boolean, nullable=False, default=False, server_default="false")
@@ -340,13 +351,14 @@ class SketchNote(Base):
     """The sketcher's own notes on a sketch, recorded on location (November
     18, 2026): a voice note (kind 'voice', with a text version the AI
     writes) or a short clip of the scene (kind 'clip', up to 30 seconds).
-    Only the sketcher sees them: never shared, never part of the critique."""
+    Kind 'reflection' (December 12, 2026): a voice reflection, part of the
+    sketch's personal reflection. Only its owner ever sees it or its text."""
     __tablename__ = "sketch_notes"
 
     id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
     sketch_id = Column(UUID(as_uuid=False), ForeignKey("sketches.id", ondelete="CASCADE"), nullable=False, index=True)
     sketcher_id = Column(UUID(as_uuid=False), nullable=False)
-    kind = Column(String, nullable=False)               # voice | clip
+    kind = Column(String, nullable=False)               # voice | clip | reflection
     file_name = Column(String, nullable=False)          # in storage (core/storage.py)
     content_type = Column(String, nullable=False)
     duration_s = Column(Integer, nullable=True)

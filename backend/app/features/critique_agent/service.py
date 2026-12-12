@@ -260,12 +260,10 @@ def color_plan_text(sketch: Sketch) -> str:
 
 
 def voice_notes_text(db: Session, sketch: Sketch) -> str:
-    """The sketcher's field notes, typed and the voice notes' text, when they
-    let the coach read them (sketches.notes_for_coach, November 18, 2026;
-    typed notes added November 20); else a "none" note. Text only: the
-    recordings are never sent."""
-    if not sketch.notes_for_coach:
-        return "none shared"
+    """The sketcher's field notes, typed and the voice notes' text (the
+    coach always reads them, December 12, 2026); else a "none" note. Text
+    only: the recordings are never sent. The personal reflection (the
+    reflection column and kind 'reflection' notes) is never read here."""
     # A note that is held (one written in distress) or refused stays out.
     typed = (content_guard.for_coach(sketch.field_notes) or "").strip()
     rows = (db.query(SketchNote.created_at, SketchNote.transcript)
@@ -282,7 +280,7 @@ def voice_notes_text(db: Session, sketch: Sketch) -> str:
             break
         lines.append(line)
         total += len(line)
-    return "\n".join(lines) if lines else "none shared"
+    return "\n".join(lines) if lines else "none"
 
 
 def read_plan_first(db: Session, sketch: Sketch) -> None:

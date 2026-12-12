@@ -18,8 +18,7 @@ Variables:
                          option_index, mark_ids, answered_at when saved;
                          one per question, the latest)
   $voice_notes           the sketcher's field notes (typed, and voice notes
-                         as text), when they chose to share them with the
-                         coach; else "none shared"
+                         as text); else "none". Never the personal reflection
   $prior_review_summary  latest earlier critique, or a "none" note
   $color_plan            the gamut mask and value plan (design doc, item 37),
                          from service.color_plan_text, or a "none" note

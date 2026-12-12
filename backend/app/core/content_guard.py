@@ -52,7 +52,7 @@ WAIT_S = 20  # Done waits at most this long for a photo still being checked
 # another sketcher: PUBLIC_LIMITS and feedback_guard's word rules (insults
 # that score low, remarks on how someone looks).
 WATCHED = {
-    Sketch: {"title": "public", "field_notes": "note"},
+    Sketch: {"title": "public", "field_notes": "note", "reflection": "note"},
     SketchNote: {"transcript": "note"},
     AdmiredSketcher: {"name": "note"},           # only the sketcher sees the list
     KitItem: {"label": "public", "note": "public"},
