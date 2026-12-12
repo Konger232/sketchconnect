@@ -78,7 +78,7 @@ const DOCK_TOOLS = new Set(['color', 'value', 'tips', 'details'])
 const TOOLS = [
   { key: 'upload', label: 'Capture the scene', short: 'Photo', icon: 'capture' },
   { key: 'crop', label: 'Crop', icon: 'crop' },
-  { key: 'outline', label: 'Outline', icon: 'pen' },
+  { key: 'outline', label: 'Explore', icon: 'pointer' }, // was Outline (December 12, 2026)
   { key: 'color', label: 'Color', icon: 'palette' },
   { key: 'value', label: 'Value Study', short: 'Value', icon: 'value-tiles' },
   { key: 'tips', label: 'Tips', icon: 'sparkle' },

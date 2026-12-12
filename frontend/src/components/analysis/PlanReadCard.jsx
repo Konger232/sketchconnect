@@ -185,7 +185,7 @@ export default function PlanReadCard({
           )}
           <p className="sc-body">What caught your eye first? Outline it, and ideas will build on it.</p>
           {onOutline && (
-            <Button variant="choice" className="self-start" onClick={onOutline}>Outline</Button>
+            <Button variant="choice" className="self-start" onClick={onOutline}>Explore</Button>
           )}
         </>
       )}
