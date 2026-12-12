@@ -1,5 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
-import Button from './Button'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import ConfirmDialog from './ConfirmDialog'
 import Icon from './Icon'
 import NoteRecorder from './NoteRecorder'
@@ -28,7 +27,7 @@ import { timeLabel } from '../../lib/media'
  *   sketch     for field notes on the sketch page: field_notes, and for
  *              others shared_notes (the voice notes' text)
  *   value, onChange   Capture's field notes: the typed note autosaves
- *              through the details form, so the card has no Save button
+ *              through the details form; the card does not save it itself
  *   deferred   Upload sketch before the final is in: the reflection is
  *              held and sent by ref.flush() once the final is saved
  */
@@ -63,7 +62,7 @@ const JournalCard = forwardRef(function JournalCard(
   const [saved, setSaved] = useState(kind === 'field' ? (sketch?.field_notes || '') : '')
   const [draft, setDraft] = useState(saved)
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(false) // autosaving
   const [error, setError] = useState(null)
   const [recording, setRecording] = useState(false)
   const [held, setHeld] = useState([]) // deferred recordings
@@ -102,21 +101,38 @@ const JournalCard = forwardRef(function JournalCard(
   const count = (shownText.trim() ? 1 : 0) + voice.length + held.length
   if (!owner && !count) return null
 
+  // Autosave (December 12, 2026): a moment after typing stops, on the x,
+  // and when the card goes away (Done, Close). A refusal (the content
+  // check) shows here and the text stays, to reword it.
+  const autosave = !controlled && !deferred && owner
+  const latest = useRef({ draft, saved })
+  latest.current = { draft, saved }
   async function save() {
+    const t0 = latest.current.draft.trim()
+    if (t0 === latest.current.saved.trim()) return true
     setBusy(true)
     setError(null)
     try {
-      const t = await k.save(sketchId, draft.trim())
+      const t = await k.save(sketchId, t0)
       setSaved(t)
-      setDraft(t)
-      setOpen(false)
+      return true
     } catch (err) {
       const d = err.response?.data?.detail
       setError(typeof d === 'string' ? d : 'Could not save. Try again.')
+      return false
     } finally { setBusy(false) }
   }
-  function close() {
-    if (!controlled) setDraft(saved)
+  useEffect(() => {
+    if (!autosave || !open || draft.trim() === saved.trim()) return
+    const t = setTimeout(save, 1000)
+    return () => clearTimeout(t)
+  }, [draft, open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    const { draft: d, saved: sv } = latest.current
+    if (autosave && d.trim() !== sv.trim()) k.save(sketchId, d.trim()).catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  async function close() {
+    if (autosave && !(await save())) return // refused: stay open
     setError(null)
     setOpen(false)
   }
@@ -132,10 +148,10 @@ const JournalCard = forwardRef(function JournalCard(
   const c = dark
     ? { card: 'border-sc-border', title: 'text-white', text: 'text-sc-text2', quiet: 'text-sc-text3',
         field: 'sc-field min-h-[7rem] resize-y py-2.5 !text-sm leading-normal placeholder:!text-sm', body: 'text-sm',
-        pill: 'border-sc-strong text-white hover:bg-white/5', row: 'border-sc-border' }
+        pill: 'border-sc-strong text-white hover:bg-white/5', row: 'border-sc-border', x: 'text-sc-muted hover:text-white' }
     : { card: 'border-ink/10 bg-white', title: 'text-ink', text: 'text-ink/70', quiet: 'text-ink/60',
         field: 'field-input min-h-[7rem] resize-y !text-base leading-normal placeholder:!text-base', body: 'text-base',
-        pill: 'border-ink/20 text-ink hover:bg-black/5', row: 'border-ink/10' }
+        pill: 'border-ink/20 text-ink hover:bg-black/5', row: 'border-ink/10', x: 'text-ink/40 hover:text-ink' }
 
   // The voice notes: the sketch page lists them with play and edit; the dark
   // panels show their text, with delete.
@@ -210,8 +226,15 @@ const JournalCard = forwardRef(function JournalCard(
       ) : (
         <>
           <label htmlFor={`${kind}-${sketchId}`} className={`text-sm ${c.text}`}>{k.prompt}</label>
-          <textarea id={`${kind}-${sketchId}`} value={text} maxLength={k.limit} rows={4} placeholder={k.placeholder} className={c.field}
-            onChange={(e) => (controlled ? onChange(e.target.value) : setDraft(e.target.value))} />
+          <div className="relative">
+            <textarea id={`${kind}-${sketchId}`} value={text} maxLength={k.limit} rows={4} placeholder={k.placeholder} className={`${c.field} pr-9`}
+              onChange={(e) => (controlled ? onChange(e.target.value) : setDraft(e.target.value))} />
+            {/* Fold the card: the placeholder's colour. */}
+            <button type="button" onClick={close} aria-label={`Close ${k.title}`} title="Close"
+              className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full ${c.x}`}>
+              <Icon name="close" size={14} />
+            </button>
+          </div>
           {controlled && text && <span className={`self-end text-sm font-semibold ${c.quiet}`}>{text.length} / {k.limit}</span>}
           <button type="button" onClick={() => setRecording(true)} disabled={rec.saving}
             className={`flex items-center gap-2 self-start text-sm font-semibold ${c.text} disabled:opacity-50`}>
@@ -221,17 +244,8 @@ const JournalCard = forwardRef(function JournalCard(
           {rec.error && <p className="m-0 text-sm text-accent">{rec.error}</p>}
           {entries(false)}
           {error && <p className="m-0 text-sm text-accent">{error}</p>}
-          {deferred ? (
-            <p className={`m-0 text-sm ${c.quiet}`}>Saved with your final sketch.</p>
-          ) : controlled ? (
-            // Typed notes save as you go, so this only folds the card.
-            <button type="button" onClick={close} className={`self-start text-sm font-semibold ${c.quiet} ${dark ? 'hover:text-white' : 'hover:text-ink'}`}>Close</button>
-          ) : (
-            <div className="flex gap-2">
-              <Button variant={dark ? 'action' : 'editorialSolid'} size="sm" onClick={save} disabled={busy || draft === saved}>{busy ? 'Saving…' : 'Save'}</Button>
-              <Button variant={dark ? 'quietOnDark' : 'editorial'} size="sm" onClick={close}>Close</Button>
-            </div>
-          )}
+          {deferred && <p className={`m-0 text-sm ${c.quiet}`}>Saved with your final sketch.</p>}
+          {autosave && busy && <p className={`m-0 animate-pulse text-sm ${c.quiet}`}>Saving…</p>}
         </>
       )}
       {owner && <p className={`m-0 flex items-center gap-1.5 text-sm ${c.quiet}`}><Icon name={k.badgeIcon} size={13} /> {k.footer}</p>}
