@@ -60,7 +60,7 @@ function resolveUrl(url) {
 const STAGE_HINTS = {
   upload: 'Tap the camera to use another photo.',
   crop: 'Drag corners to crop. Pinch to zoom.',
-  outline: 'Outline the shapes and edges you care about',
+  outline: 'Mark what catches your eye',
 }
 
 // The one-line nudges toward the tools (December 3, 2026), each shown once
