@@ -100,6 +100,29 @@ const ICONS = {
   },
 
   // An "i" in a circle: more information on hover or tap (InfoTip.jsx).
+  // Envelope, for Contact in the menu.
+  mail: {
+    viewBox: '0 0 24 24',
+    draw: STROKE,
+    content: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3.5 6.5 12 13l8.5-6.5" />
+      </>
+    ),
+  },
+  // Exit: an open door frame and an arrow leaving it, for Sign out.
+  exit: {
+    viewBox: '0 0 24 24',
+    draw: STROKE,
+    content: (
+      <>
+        <path d="M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7" />
+        <path d="M10 12h10" />
+        <path d="M17 8.5 20.5 12 17 15.5" />
+      </>
+    ),
+  },
   info: {
     viewBox: '0 0 24 24',
     draw: STROKE,

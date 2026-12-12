@@ -4,12 +4,11 @@ import icoCamera from '../../assets/images/ico-camera.png'
 import icoCalendar from '../../assets/images/ico-calendar.png'
 import icoHome from '../../assets/images/ico-home.png'
 import icoProfile from '../../assets/images/ico-profile.png' //smiley face
+import icoAnchor from '../../assets/images/ico-anchor.png'
+import Icon from './Icon'
 import Avatar from './Avatar'
 
 const linkStyle = 'flex items-center gap-2.5 text-base font-semibold text-ink no-underline py-3 border-b border-[#eee]'
-// Text-only rows (no icon) reuse the same look via this variant instead of
-// hand-copying the class string.
-const textLinkStyle = 'text-base font-semibold text-ink no-underline py-3 border-b border-[#eee]'
 
 /**
  * Ported from SketchConnect_ClaudeDesign/Header.dc.html's <nav> drawer —
@@ -73,17 +72,17 @@ export default function NavDrawer({ open, onClose }) {
               <Link to="/events" onClick={onClose} className={linkStyle}>
                 <img src={icoCalendar} alt="" className="h-5 w-5" /> Events
               </Link>
-              <Link to={profile?.username ? `/sketchers/${profile.username}` : '/'} onClick={onClose} className={textLinkStyle}>
-                My Studio
+              <Link to={profile?.username ? `/sketchers/${profile.username}` : '/'} onClick={onClose} className={linkStyle}>
+                <Icon name="palette" className="h-5 w-5 text-ink" /> My Studio
               </Link>
-              <Link to={profile?.username ? `/sketchers/${profile.username}?edit=profile` : '/'} onClick={onClose} className={textLinkStyle}>
-                Edit Profile
+              <Link to={profile?.username ? `/sketchers/${profile.username}?edit=profile` : '/'} onClick={onClose} className={linkStyle}>
+                <img src={icoProfile} alt="" className="h-5 w-5" /> My Profile
               </Link>
               <button
                 onClick={() => { onClose(); signOut() }}
-                className="mt-5 py-3 text-left text-base font-semibold text-ink"
+                className="mt-5 flex items-center gap-2.5 py-3 text-left text-base font-semibold text-ink"
               >
-                Sign out
+                <Icon name="exit" className="h-5 w-5 text-ink" /> Sign out
               </button>
             </>
           ) : (
@@ -91,20 +90,19 @@ export default function NavDrawer({ open, onClose }) {
               <Link to="/" onClick={onClose} className={linkStyle}>
                 <img src={icoHome} alt="" className="h-5 w-5" /> Home
               </Link>
-              <a href="/explore" className={textLinkStyle}>
-                Explore Sketches
+              <a href="/explore" className={linkStyle}>
+                <img src={icoAnchor} alt="" className="h-5 w-5" /> Explore Sketches
               </a>
-              <a href="/about" className={textLinkStyle}>
-                About
+              <a href="/about" className={linkStyle}>
+                <Icon name="info" className="h-5 w-5 text-ink" /> About
               </a>
-              <a href="/contact" className={textLinkStyle}>
-                Contact
+              <a href="/contact" className={linkStyle}>
+                <Icon name="mail" className="h-5 w-5 text-ink" /> Contact
               </a>
-              <Link to="/login" onClick={onClose} className={`${linkStyle} mt-5`}>
-                <img src={icoProfile} alt="" className="h-5 w-5" /> Login
-              </Link>
-              <Link to="/login?mode=register" onClick={onClose} className="py-3 text-base font-semibold text-ink no-underline">
-                Register
+              {/* Sign in only: the sign-in page links to registering
+                  (December 12, 2026). */}
+              <Link to="/login" onClick={onClose} className={`${linkStyle} mt-5 border-b-0`}>
+                <img src={icoProfile} alt="" className="h-5 w-5" /> Sign in
               </Link>
             </>
           )}
