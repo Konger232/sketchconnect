@@ -269,7 +269,7 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
                 (December 12, 2026). The plain picker: on a phone it offers
                 the camera or the photo library; files on a computer. */}
             {!upload && shown && !finalKey && (
-              <Button variant="secondaryOnDark" className="mr-auto" onClick={() => libraryRef.current?.click()} disabled={sending || n >= room}>Upload more sketches</Button>
+              <Button variant="secondaryOnDark" className="mr-auto" onClick={() => libraryRef.current?.click()} disabled={sending || n >= room}>Add more photos</Button>
             )}
             {!upload && !shown && (
               <Button variant="secondaryOnDark" className="mr-auto" onClick={() => libraryRef.current?.click()}>From library</Button>
