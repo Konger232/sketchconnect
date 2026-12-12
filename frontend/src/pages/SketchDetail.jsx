@@ -483,7 +483,7 @@ export default function SketchDetail() {
           how it was planned. ---- */}
       {(uploads.length > 0 || viewer === 'owner') && (
         <section ref={sketchGroupRef} id="sec-feedback" className="ed-section scroll-mt-6">
-          <h2 className="ed-kicker m-0">The sketch</h2>
+          <h2 className="ed-kicker m-0">Feedback</h2>
           {uploads.length === 0 ? (
             <button type="button" onClick={() => setUploading({})}
               className="flex min-h-[200px] flex-col items-center justify-center gap-2 border-[1.5px] rounded-lg border-dashed border-ink/30 p-6 text-center hover:border-ink">
