@@ -48,7 +48,7 @@ const KINDS = {
     prompt: 'What would you like to remember about this experience?',
     blurb: 'Every sketch holds a story. What would you like to remember?',
     placeholder: 'A memory, a feeling, a discovery or something meaningful about this experience…',
-    limit: 2000, voiceKind: 'reflection', record: 'Record reflection', add: 'Add reflection', edit: 'Edit reflection',
+    limit: 2000, voiceKind: 'reflection', record: 'Record reflection', add: 'Add reflection', edit: 'Add reflection notes',
     load: (id) => api.get(`/api/sketches/${id}/reflection`).then(({ data }) => data.text || ''),
     save: (id, text) => api.put(`/api/sketches/${id}/reflection`, { text }).then(({ data }) => data.text || ''),
   },
@@ -220,7 +220,7 @@ const JournalCard = forwardRef(function JournalCard(
           <p className={`m-0 text-sm ${c.text}`}>{k.blurb}</p>
           <button type="button" onClick={() => setOpen(true)}
             className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-full border-[1.5px] text-sm font-semibold ${c.pill}`}>
-            {count ? <><Icon name="edit" size={15} /> {k.edit}</> : <><Icon name="plus" size={15} /> {k.add}</>}
+            <Icon name={count && k.edit.startsWith('Edit') ? 'edit' : 'plus'} size={15} /> {count ? k.edit : k.add}
           </button>
         </>
       ) : (
