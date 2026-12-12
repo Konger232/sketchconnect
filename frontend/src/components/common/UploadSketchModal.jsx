@@ -266,9 +266,10 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
         footer={(
           <div className="sc-footer">
             {/* More photos of the sketch, only while none is the final
-                (December 12, 2026). Camera on a phone, files on a computer. */}
+                (December 12, 2026). The plain picker: on a phone it offers
+                the camera or the photo library; files on a computer. */}
             {!upload && shown && !finalKey && (
-              <Button variant="secondaryOnDark" className="mr-auto" onClick={takePhoto} disabled={sending || n >= room}>Upload more sketches</Button>
+              <Button variant="secondaryOnDark" className="mr-auto" onClick={() => libraryRef.current?.click()} disabled={sending || n >= room}>Upload more sketches</Button>
             )}
             {!upload && !shown && (
               <Button variant="secondaryOnDark" className="mr-auto" onClick={() => libraryRef.current?.click()}>From library</Button>
@@ -310,9 +311,6 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
                   )
                 })}
               </ol>
-              {n < room && (
-                <button type="button" onClick={() => libraryRef.current?.click()} className="self-start text-sm font-semibold text-white underline">+ Add more photos</button>
-              )}
               {note && <p className="text-sm text-sc-text3">{note}</p>}
               {hasFinal && finalKey && finalKey !== startFinal && <p className="text-sm text-sc-text3">The new final replaces your final sketch and asks for new feedback.</p>}
               {startFinal && !photos.some((p) => p.key === startFinal) && <p className="text-sm text-sc-text3">Removing the final unshares the sketch. Its feedback stays.</p>}
