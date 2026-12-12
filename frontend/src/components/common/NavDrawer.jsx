@@ -80,7 +80,7 @@ export default function NavDrawer({ open, onClose }) {
               </Link>
               <button
                 onClick={() => { onClose(); signOut() }}
-                className="mt-5 flex items-center gap-2.5 py-3 text-left text-base font-semibold text-ink"
+                className={`${linkStyle} w-full text-left`}
               >
                 <Icon name="exit" className="h-5 w-5 text-ink" /> Sign out
               </button>
@@ -101,7 +101,7 @@ export default function NavDrawer({ open, onClose }) {
               </a>
               {/* Sign in only: the sign-in page links to registering
                   (December 12, 2026). */}
-              <Link to="/login" onClick={onClose} className={`${linkStyle} mt-5 border-b-0`}>
+              <Link to="/login" onClick={onClose} className={linkStyle}>
                 <img src={icoProfile} alt="" className="h-5 w-5" /> Sign in
               </Link>
             </>
