@@ -40,7 +40,6 @@ const KINDS = {
     blurb: 'What is interesting about this place?',
     placeholder: 'Describe the surroundings, atmosphere or interesting details…',
     limit: 500, voiceKind: 'voice', record: 'Record note', add: 'Add field notes', edit: 'Edit field notes',
-    one: 'voice note',
     load: null, // comes with the sketch
     save: (id, text) => api.put(`/api/sketches/${id}`, { field_notes: text }).then(({ data }) => data.field_notes || ''),
   },
@@ -51,7 +50,6 @@ const KINDS = {
     blurb: 'Every sketch holds a story. What would you like to remember?',
     placeholder: 'A memory, a feeling, a discovery or something meaningful about this experience…',
     limit: 2000, voiceKind: 'reflection', record: 'Record reflection', add: 'Add reflection', edit: 'Edit reflection',
-    one: 'voice reflection',
     load: (id) => api.get(`/api/sketches/${id}/reflection`).then(({ data }) => data.text || ''),
     save: (id, text) => api.put(`/api/sketches/${id}/reflection`, { text }).then(({ data }) => data.text || ''),
   },
@@ -141,9 +139,19 @@ const JournalCard = forwardRef(function JournalCard(
 
   // The voice notes: the sketch page lists them with play and edit; the dark
   // panels show their text, with delete.
-  const voiceList = (voice.length > 0 || held.length > 0) && (
+  const typedEntry = shownText.trim() ? { id: 'typed', kind: 'typed', transcript: shownText } : null
+  const entries = (withTyped) => (withTyped && typedEntry) || voice.length > 0 || held.length > 0 ? (
     dark ? (
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        {withTyped && typedEntry && (
+          <li className={`flex items-start gap-2.5 rounded-xl border-[1.5px] px-3 py-2 ${c.row}`}>
+            <Icon name="edit" size={15} className={`mt-0.5 shrink-0 ${c.quiet}`} />
+            <span className={`min-w-0 flex-1 text-sm ${c.text}`}>
+              <span className={`block text-xs font-semibold ${c.quiet}`}>Typed</span>
+              <span className="whitespace-pre-line">{typedEntry.transcript}</span>
+            </span>
+          </li>
+        )}
         {voice.map((n) => (
           <li key={n.id} className={`flex items-start gap-2.5 rounded-xl border-[1.5px] px-3 py-2 ${c.row}`}>
             <Icon name="mic" size={15} className={`mt-0.5 shrink-0 ${c.quiet}`} />
@@ -173,10 +181,11 @@ const JournalCard = forwardRef(function JournalCard(
       </ul>
     ) : (
       <ul className="m-0 list-none p-0">
+        {withTyped && typedEntry && <NoteRow note={typedEntry} owner={owner} onDelete={setRemoving} onChange={rec.replace} />}
         {voice.map((n) => <NoteRow key={n.id} note={n} owner={owner} onDelete={setRemoving} onChange={rec.replace} />)}
       </ul>
     )
-  )
+  ) : null
 
   return (
     <section className={`flex flex-col gap-3 rounded-xl border-[1.5px] p-4 ${c.card}`} aria-label={k.title}>
@@ -188,17 +197,11 @@ const JournalCard = forwardRef(function JournalCard(
 
       {!owner ? (
         <>
-          {shownText.trim() && <p className={`m-0 whitespace-pre-line leading-relaxed ${c.body} ${dark ? 'text-white' : 'text-ink'}`}>{shownText}</p>}
-          {voiceList}
+          {entries(true)}
         </>
       ) : !open ? (
         <>
-          {shownText.trim()
-            ? <p className={`m-0 line-clamp-3 whitespace-pre-line leading-relaxed ${c.body} ${c.text}`}>{shownText}</p>
-            : <p className={`m-0 text-sm ${c.text}`}>{k.blurb}</p>}
-          {voice.length + held.length > 0 && (
-            <p className={`m-0 text-sm ${c.quiet}`}>{voice.length + held.length === 1 ? `One ${k.one}.` : `${voice.length + held.length} ${k.one}s.`}</p>
-          )}
+          <p className={`m-0 text-sm ${c.text}`}>{k.blurb}</p>
           <button type="button" onClick={() => setOpen(true)}
             className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-full border-[1.5px] text-sm font-semibold ${c.pill}`}>
             {count ? <><Icon name="edit" size={15} /> {k.edit}</> : <><Icon name="plus" size={15} /> {k.add}</>}
@@ -216,7 +219,7 @@ const JournalCard = forwardRef(function JournalCard(
           </button>
           {rec.saving && <p className={`m-0 animate-pulse text-sm ${c.quiet}`}>Saving the recording…</p>}
           {rec.error && <p className="m-0 text-sm text-accent">{rec.error}</p>}
-          {voiceList}
+          {entries(false)}
           {error && <p className="m-0 text-sm text-accent">{error}</p>}
           {deferred ? (
             <p className={`m-0 text-sm ${c.quiet}`}>Saved with your final sketch.</p>
@@ -232,6 +235,8 @@ const JournalCard = forwardRef(function JournalCard(
         </>
       )}
       {owner && <p className={`m-0 flex items-center gap-1.5 text-sm ${c.quiet}`}><Icon name={k.badgeIcon} size={13} /> {k.footer}</p>}
+      {/* Closed: what is in it, under the footer (December 12, 2026). */}
+      {owner && !open && entries(true)}
 
       {recording && <NoteRecorder kind="voice" onDone={recorded} onClose={() => setRecording(false)} />}
       <ConfirmDialog open={Boolean(removing)} title="Delete this recording?" message="The recording and its text will be deleted."
