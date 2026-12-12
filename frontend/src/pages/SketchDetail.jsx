@@ -208,7 +208,7 @@ export default function SketchDetail() {
   // the page are left out by the bar itself.
   const navItems = [
     { id: 'sec-top', label: 'Overview' },
-    { id: 'sec-notes', label: 'Notes' },
+    { id: 'sec-notes', label: 'Journal' },
     { id: 'sec-feedback', label: final ? 'Feedback' : 'Progress' },
     { id: 'sec-plan', label: 'Plan' },
     { id: 'sec-studies', label: 'Studies' },
@@ -459,14 +459,25 @@ export default function SketchDetail() {
         )}
       </section>
 
-      {/* ---- Field notes: typed and recorded; they follow the sketch ---- */}
-      <div id="sec-notes"><SketchNotes sketch={s} owner={viewer === 'owner'} /></div>
-
-      {/* ---- Personal Reflection: the owner's alone, once the final is in
-          (December 12, 2026). Others never get it from the backend. ---- */}
-      {viewer === 'owner' && s.final_sketch_url && (
-        <div id="sec-reflection" className="max-w-[720px]"><Reflection sketchId={s.id} /></div>
-      )}
+      {/* ---- Journal (December 12, 2026): Field Notes, which follow the
+          sketch, and the Personal Reflection, the owner's alone once the
+          final is in (others never get it from the backend). Side by side
+          on a computer; stacked on a phone, Field Notes first. ---- */}
+      {(() => {
+        const notes = <SketchNotes sketch={s} owner={viewer === 'owner'} />
+        const reflection = viewer === 'owner' && s.final_sketch_url
+        const hasNotes = viewer === 'owner' || (s.field_notes || '').trim() || (s.shared_notes || []).length > 0
+        if (!hasNotes && !reflection) return null
+        return (
+          <section id="sec-notes" className="ed-section scroll-mt-6">
+            <h2 className="ed-kicker m-0">Journal</h2>
+            <div className={`grid items-start gap-4 ${reflection ? 'md:grid-cols-2' : 'max-w-[720px]'}`}>
+              {notes}
+              {reflection && <Reflection sketchId={s.id} />}
+            </div>
+          </section>
+        )
+      })()}
 
       {/* ---- Group 3: The sketch: progress sketches, the final, feedback.
           Right after the notes (December 8, 2026): the result first, then

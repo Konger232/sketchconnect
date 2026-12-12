@@ -186,23 +186,48 @@ export function NoteRow({ note, owner, onChange, onDelete }) {
 }
 
 /**
- * The Field notes section on the SketchDetail page.
+ * The Field Notes card on the SketchDetail page (December 12, 2026), shaped
+ * like the Personal Reflection card beside it: collapsed until opened.
  *   sketch   the sketch (field_notes, captured_at; for others,
  *            shared_notes: the voice notes' text)
- *   owner    the sketcher themselves
+ *   owner    the sketcher themselves: can type, record, edit, delete
+ * Others see the notes read-only, and nothing when there are none.
  */
+const FIELD_PROMPT = 'What is interesting about this place?'
+const FIELD_PLACEHOLDER = 'Describe the surroundings, atmosphere or interesting details…'
+const FIELD_LIMIT = 500 // as in Capture's Journal
+
 export default function SketchNotes({ sketch, owner }) {
   const rec = useSketchNotes(owner ? sketch.id : null)
+  const [saved, setSaved] = useState(sketch.field_notes || '')
+  const [text, setText] = useState(sketch.field_notes || '')
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
   const [recording, setRecording] = useState(null) // 'voice' | 'clip'
   const [removing, setRemoving] = useState(null)
+  useEffect(() => { setSaved(sketch.field_notes || ''); if (!open) setText(sketch.field_notes || '') }, [sketch.field_notes]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const typed = (sketch.field_notes || '').trim()
-    ? [{ id: 'typed', kind: 'typed', transcript: sketch.field_notes, created_at: sketch.captured_at || sketch.created_at }]
-    : []
   // Voice reflections are the Personal Reflection's, never field notes.
-  const recorded = owner ? (rec.notes || []).filter((n) => n.kind !== 'reflection') : (sketch.shared_notes || []).map((n) => ({ ...n, kind: 'voice', transcript_status: 'done' }))
-  const all = [...typed, ...recorded]
-  if (!owner && !all.length) return null
+  const voice = owner
+    ? (rec.notes || []).filter((n) => n.kind !== 'reflection')
+    : (sketch.shared_notes || []).map((n) => ({ ...n, kind: 'voice', transcript_status: 'done' }))
+  const typed = saved.trim()
+  if (!owner && !typed && !voice.length) return null
+
+  async function save() {
+    setBusy(true)
+    setError(null)
+    try {
+      const { data } = await api.put(`/api/sketches/${sketch.id}`, { field_notes: text.trim() })
+      setSaved(data.field_notes || '')
+      setText(data.field_notes || '')
+      setOpen(false)
+    } catch (err) {
+      const d = err.response?.data?.detail
+      setError(typeof d === 'string' ? d : 'Could not save your notes. Try again.')
+    } finally { setBusy(false) }
+  }
 
   async function confirmRemove() {
     const n = removing
@@ -210,41 +235,72 @@ export default function SketchNotes({ sketch, owner }) {
     await rec.remove(n)
   }
 
+  const voiceList = voice.length > 0 && (
+    <ul className="m-0 list-none p-0">
+      {voice.map((n) => <NoteRow key={n.id} note={n} owner={owner} onDelete={setRemoving} onChange={rec.replace} />)}
+    </ul>
+  )
+
   return (
-    <section className="ed-section">
-      <div className="ed-section-head">
-        <h2 className="ed-kicker m-0">Field notes</h2>
-        {owner && (
-          <span className="flex items-center gap-1.5 text-xs text-ink/60">
-            <Icon name="globe" size={12} /> Shared with the sketch
-          </span>
-        )}
+    <section className="flex flex-col gap-3 rounded-xl border-[1.5px] border-ink/10 bg-white p-4" aria-label="Field Notes">
+      <div className="flex items-center gap-2">
+        <Icon name="location-outline" size={18} className="text-ink" />
+        <h3 className="m-0 flex-1 text-base font-bold text-ink">Field Notes</h3>
+        <span className="flex items-center gap-1.5 text-sm text-ink/60"><Icon name="globe" size={14} /> Shared</span>
       </div>
-      {owner && !all.length && (
-        <p className="m-0 text-sm text-ink/70">Talk about the place, the light and what is happening. Type notes in Capture, Journal.</p>
-      )}
-      {all.length > 0 && (
-        <ul className="m-0 max-w-[720px] list-none p-0">
-          {all.map((n) => (
-            <NoteRow key={n.id} note={n} owner={owner} onDelete={setRemoving} onChange={rec.replace} />
-          ))}
-        </ul>
-      )}
-      {owner && (
+
+      {!owner ? (
         <>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="editorial" onClick={() => setRecording('voice')} disabled={rec.saving}><Icon name="mic" size={16} /> Voice note</Button>
-            {CLIPS && <Button variant="editorial" onClick={() => setRecording('clip')} disabled={rec.saving}><Icon name="video" size={16} /> Clip</Button>}
+          {typed && <p className="m-0 whitespace-pre-line text-base leading-relaxed text-ink">{saved}</p>}
+          {voiceList}
+        </>
+      ) : !open ? (
+        <>
+          {typed
+            ? <p className="m-0 line-clamp-3 whitespace-pre-line text-base leading-relaxed text-ink/70">{saved}</p>
+            : <p className="m-0 text-sm text-ink/70">{FIELD_PROMPT}</p>}
+          {voice.length > 0 && (
+            <p className="m-0 text-sm text-ink/60">{voice.length === 1 ? 'One voice note.' : `${voice.length} voice notes.`}</p>
+          )}
+          <button type="button" onClick={() => setOpen(true)}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-ink/20 text-sm font-semibold text-ink hover:bg-black/5">
+            {typed || voice.length ? <><Icon name="edit" size={15} /> Edit field notes</> : <><Icon name="plus" size={15} /> Add field notes</>}
+          </button>
+        </>
+      ) : (
+        <>
+          <label htmlFor={`field-notes-${sketch.id}`} className="text-sm text-ink/70">{FIELD_PROMPT}</label>
+          <textarea id={`field-notes-${sketch.id}`} value={text} maxLength={FIELD_LIMIT} rows={4}
+            onChange={(e) => setText(e.target.value)} placeholder={FIELD_PLACEHOLDER}
+            className="field-input min-h-[7rem] resize-y leading-normal" />
+          <div className="flex flex-wrap gap-4">
+            <button type="button" onClick={() => setRecording('voice')} disabled={rec.saving}
+              className="flex items-center gap-2 text-sm font-semibold text-ink/70 disabled:opacity-50">
+              <Icon name="mic" size={16} /> Record note
+            </button>
+            {CLIPS && (
+              <button type="button" onClick={() => setRecording('clip')} disabled={rec.saving}
+                className="flex items-center gap-2 text-sm font-semibold text-ink/70 disabled:opacity-50">
+                <Icon name="video" size={16} /> Clip
+              </button>
+            )}
           </div>
           {rec.saving && <p className="m-0 animate-pulse text-sm text-ink/60">Saving the recording…</p>}
           {rec.error && <p className="m-0 text-sm text-accent">{rec.error}</p>}
-          <p className="m-0 text-xs text-ink/60">Shared when the sketch is published: anyone who can see it reads your typed notes and the text of your voice notes. The recordings stay private.</p>
-          {recording && <NoteRecorder kind={recording} onDone={(r) => { const k = recording; setRecording(null); rec.upload(k, r) }} onClose={() => setRecording(null)} />}
-          <ConfirmDialog open={Boolean(removing)} title="Delete this note?"
-            message={removing?.kind === 'clip' ? 'The clip will be deleted.' : 'The recording and its text will be deleted.'}
-            confirmLabel="Delete" cancelLabel="Keep it" onConfirm={confirmRemove} onCancel={() => setRemoving(null)} />
+          {voiceList}
+          {error && <p className="m-0 text-sm text-accent">{error}</p>}
+          <div className="flex gap-2">
+            <Button variant="editorialSolid" size="sm" onClick={save} disabled={busy || text === saved}>{busy ? 'Saving…' : 'Save'}</Button>
+            <Button variant="editorial" size="sm" onClick={() => { setText(saved); setError(null); setOpen(false) }}>Close</Button>
+          </div>
         </>
       )}
+      {owner && <p className="m-0 flex items-center gap-1.5 text-sm text-ink/60"><Icon name="globe" size={13} /> Shared when the sketch is published.</p>}
+
+      {recording && <NoteRecorder kind={recording} onDone={(r) => { const k = recording; setRecording(null); rec.upload(k, r) }} onClose={() => setRecording(null)} />}
+      <ConfirmDialog open={Boolean(removing)} title="Delete this note?"
+        message={removing?.kind === 'clip' ? 'The clip will be deleted.' : 'The recording and its text will be deleted.'}
+        confirmLabel="Delete" cancelLabel="Keep it" onConfirm={confirmRemove} onCancel={() => setRemoving(null)} />
     </section>
   )
 }
