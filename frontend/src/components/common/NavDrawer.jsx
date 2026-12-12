@@ -74,7 +74,7 @@ export default function NavDrawer({ open, onClose }) {
                 <img src={icoCalendar} alt="" className="h-5 w-5" /> Events
               </Link>
               <Link to={profile?.username ? `/sketchers/${profile.username}` : '/'} onClick={onClose} className={textLinkStyle}>
-                My page
+                My Studio
               </Link>
               <Link to={profile?.username ? `/sketchers/${profile.username}?edit=profile` : '/'} onClick={onClose} className={textLinkStyle}>
                 Edit Profile
