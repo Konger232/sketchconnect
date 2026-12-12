@@ -100,6 +100,17 @@ const ICONS = {
   },
 
   // An "i" in a circle: more information on hover or tap (InfoTip.jsx).
+  // An open book, for Personal Reflection.
+  book: {
+    viewBox: '0 0 24 24',
+    draw: STROKE,
+    content: (
+      <>
+        <path d="M12 6.5C10.3 5.2 7.9 4.5 4 4.5v13c3.9 0 6.3.7 8 2 1.7-1.3 4.1-2 8-2v-13c-3.9 0-6.3.7-8 2z" />
+        <path d="M12 6.5v13" />
+      </>
+    ),
+  },
   // Envelope, for Contact in the menu.
   mail: {
     viewBox: '0 0 24 24',

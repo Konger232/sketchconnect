@@ -10,6 +10,7 @@ import { shrinkPhoto } from '../../lib/shrinkPhoto'
 import { imageUrl as mediaUrl } from '../../lib/media'
 import Dock from './Dock'
 import RightsNote from './RightsNote'
+import Reflection from './Reflection'
 import { useAuth } from './AuthContext'
 
 /**
@@ -55,6 +56,10 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
   const [sending, setSending] = useState(false)
   const [editingAdmired, setEditingAdmired] = useState(false) // the white Admired sketchers panel, over this modal
   const [error, setError] = useState(null)
+  // Personal Reflection (December 12, 2026): written here with the final.
+  // Before the final is in, it is held and sent once the final is saved.
+  const reflectionRef = useRef(null)
+  const savedRef = useRef(null) // the final is saved; only the reflection is left
   // Phone: the panel is a bottom sheet over the photo, as in Edit Sketch.
   const [sheetOpen, setSheetOpen] = useState(true)
   // Photos added: the dock opens and the newest row, with its Mark as
@@ -149,6 +154,18 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
   async function submit() {
     setSending(true)
     setError(null)
+    // The final went in but the reflection was refused: try only that again.
+    if (savedRef.current) {
+      try {
+        await reflectionRef.current?.flush()
+        onDone?.(savedRef.current.data)
+      } catch (err) {
+        const d = err.response?.data?.detail
+        setError(typeof d === 'string' ? d : 'Could not save your reflection.')
+        setSending(false)
+      }
+      return
+    }
     try {
       let data
       if (upload) {
@@ -179,6 +196,19 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
         const order = photos.map((p) => ids[p.key]).filter(Boolean)
         if (order.length > 1) ({ data } = await api.put(`${base}/order`, { ids: order }))
       }
+      // The reflection, now that the final is in. A refusal (the content
+      // check) keeps the window open to reword it; the final stays saved.
+      if (!hasFinal && kind === 'final' && reflectionRef.current) {
+        try {
+          await reflectionRef.current.flush()
+        } catch (err) {
+          savedRef.current = { data }
+          const d = err.response?.data?.detail
+          setError(`Your final sketch is saved. ${typeof d === 'string' ? d : 'Could not save your reflection.'}`)
+          setSending(false)
+          return
+        }
+      }
       onDone?.(data)
     } catch (err) {
       const d = err.response?.data?.detail
@@ -190,7 +220,7 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
   const shownPhoto = photos.find((p) => p.key === shownKey) || photos[photos.length - 1]
   const shown = upload ? imageUrl : shownPhoto?.preview
   const changed = photos.length !== existing.length || photos.some((p, i) => p.key !== existing[i]?.key) || finalKey !== startFinal
-  const ready = upload || (photos.length > 0 && changed)
+  const ready = upload || (photos.length > 0 && changed) || Boolean(savedRef.current)
   const finalBlocked = pending && kind === 'final'
   const n = photos.length
   useEffect(() => {
@@ -299,6 +329,11 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
               </button>
               <p className="text-sm text-sc-text3">The coach never writes as another artist. Your admired sketchers only tell it what you're reaching for.</p>
             </div>
+          )}
+          {/* Personal Reflection: once the sketch has its final, or with the
+              final being added now (held until it is saved). */}
+          {(hasFinal || kind === 'final') && (
+            <Reflection ref={reflectionRef} sketchId={sketch.id} dark deferred={!hasFinal} />
           )}
           <RightsNote dark name={profile?.display_name || profile?.username} />
           {finalBlocked && <p className="text-base text-sc-text3">Feedback on your last final sketch is still on its way. Save these as progress sketches now, or wait a minute.</p>}

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Button from './Button'
 import ConfirmDialog from './ConfirmDialog'
 import Icon from './Icon'
-import InfoTip from './InfoTip'
 import NoteRecorder from './NoteRecorder'
 import { api, isOffline, OFFLINE_MESSAGE } from '../../lib/api'
 import { useSketchesVersion } from '../../lib/sketchEvents'
@@ -16,10 +15,11 @@ import { dateLabel, timeLabel } from '../../lib/media'
  * sketcher can edit. Each note says how it came in: Typed, Recorded, or
  * Recorded · edited.
  *
- * Private by default. "Share my notes" (sketches.notes_shared) lets anyone
- * who can see the sketch read them: the typed notes and the voice notes'
- * text, never the recordings. A separate switch lets the coach read them
- * (sketches.notes_for_coach), off by default.
+ * Field notes are about the place: the surroundings, what is happening,
+ * what the sketcher saw. They follow the sketch (December 12, 2026): whoever
+ * can see it reads the typed notes and the voice notes' text, never the
+ * recordings, and the coach reads them. What is personal goes in the
+ * Personal Reflection (Reflection.jsx), which only the sketcher sees.
  *
  * useSketchNotes holds the recordings for both places they are made: this
  * section on the SketchDetail page, and the Details tab (DetailsVoiceNotes).
@@ -34,13 +34,12 @@ const EXT = { 'audio/mp4': 'm4a', 'audio/webm': 'webm', 'video/mp4': 'mp4', 'vid
 
 export function useSketchNotes(sketchId) {
   const [notes, setNotes] = useState(null)
-  const [forCoach, setForCoach] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const poll = useRef(null)
 
   const load = useCallback(() => (sketchId ? api.get(`/api/sketches/${sketchId}/notes`)
-    .then(({ data }) => { setNotes(data.notes || []); setForCoach(Boolean(data.for_coach)) })
+    .then(({ data }) => { setNotes(data.notes || []) })
     .catch(() => setNotes((prev) => prev ?? [])) : Promise.resolve()), [sketchId])
   const version = useSketchesVersion()
   useEffect(() => { load() }, [load, version])
@@ -81,19 +80,11 @@ export function useSketchNotes(sketchId) {
     setNotes((list) => list.filter((x) => x.id !== note.id))
   }
 
-  async function toggleCoach(on) {
-    setForCoach(on)
-    try {
-      const { data } = await api.put(`/api/sketches/${sketchId}/notes/for-coach`, { on })
-      setForCoach(Boolean(data.for_coach))
-    } catch { setForCoach(!on) }
-  }
-
   const replace = (d) => setNotes((list) => list.map((x) => (x.id === d.id ? d : x)))
-  return { notes, forCoach, saving, error, upload, remove, toggleCoach, replace }
+  return { notes, saving, error, upload, remove, replace }
 }
 
-/** A sketch's share switch (notes_shared, feedback_shared), saved at once.
+/** A sketch's share switch (feedback_shared), saved at once.
  *  Returns [shared, setShared]. */
 export function useShareSwitch(sketchId, field, initial, onSaved) {
   const [shared, setShared] = useState(Boolean(initial))
@@ -109,11 +100,6 @@ export function useShareSwitch(sketchId, field, initial, onSaved) {
   return [shared, save]
 }
 
-/** The notes' share switch. */
-export function useNotesShared(sketchId, initial) {
-  return useShareSwitch(sketchId, 'notes_shared', initial)
-}
-
 /** How a note came in. */
 export function noteOrigin(note) {
   if (note.kind === 'typed') return 'Typed'
@@ -121,7 +107,7 @@ export function noteOrigin(note) {
   return note.edited ? 'Recorded · edited' : 'Recorded'
 }
 
-function NoteRow({ note, owner, onChange, onDelete }) {
+export function NoteRow({ note, owner, onChange, onDelete }) {
   const [src, setSrc] = useState(null)
   const [loading, setLoading] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -145,7 +131,7 @@ function NoteRow({ note, owner, onChange, onDelete }) {
   }
 
   const typed = note.kind === 'typed'
-  const voice = note.kind === 'voice'
+  const voice = note.kind === 'voice' || note.kind === 'reflection' // a voice reflection reads the same
   const recorded = !typed
   return (
     <li className="flex flex-col gap-2 border-b border-[var(--ed-row-rule)] py-3 last:border-0">
@@ -201,20 +187,20 @@ function NoteRow({ note, owner, onChange, onDelete }) {
 
 /**
  * The Field notes section on the SketchDetail page.
- *   sketch   the sketch (field_notes, notes_shared, captured_at; for others,
+ *   sketch   the sketch (field_notes, captured_at; for others,
  *            shared_notes: the voice notes' text)
  *   owner    the sketcher themselves
  */
 export default function SketchNotes({ sketch, owner }) {
   const rec = useSketchNotes(owner ? sketch.id : null)
-  const [shared, setShared] = useNotesShared(sketch.id, sketch.notes_shared)
   const [recording, setRecording] = useState(null) // 'voice' | 'clip'
   const [removing, setRemoving] = useState(null)
 
   const typed = (sketch.field_notes || '').trim()
     ? [{ id: 'typed', kind: 'typed', transcript: sketch.field_notes, created_at: sketch.captured_at || sketch.created_at }]
     : []
-  const recorded = owner ? (rec.notes || []) : (sketch.shared_notes || []).map((n) => ({ ...n, kind: 'voice', transcript_status: 'done' }))
+  // Voice reflections are the Personal Reflection's, never field notes.
+  const recorded = owner ? (rec.notes || []).filter((n) => n.kind !== 'reflection') : (sketch.shared_notes || []).map((n) => ({ ...n, kind: 'voice', transcript_status: 'done' }))
   const all = [...typed, ...recorded]
   if (!owner && !all.length) return null
 
@@ -230,12 +216,12 @@ export default function SketchNotes({ sketch, owner }) {
         <h2 className="ed-kicker m-0">Field notes</h2>
         {owner && (
           <span className="flex items-center gap-1.5 text-xs text-ink/60">
-            <Icon name={shared ? 'globe' : 'lock'} size={12} /> {shared ? 'Shared' : 'Only you'}
+            <Icon name="globe" size={12} /> Shared with the sketch
           </span>
         )}
       </div>
       {owner && !all.length && (
-        <p className="m-0 text-sm text-ink/70">Talk about the place, the light and what is happening. Type notes in Edit sketch, Details.</p>
+        <p className="m-0 text-sm text-ink/70">Talk about the place, the light and what is happening. Type notes in Capture, Journal.</p>
       )}
       {all.length > 0 && (
         <ul className="m-0 max-w-[720px] list-none p-0">
@@ -252,20 +238,7 @@ export default function SketchNotes({ sketch, owner }) {
           </div>
           {rec.saving && <p className="m-0 animate-pulse text-sm text-ink/60">Saving the recording…</p>}
           {rec.error && <p className="m-0 text-sm text-accent">{rec.error}</p>}
-          <label className="flex items-start gap-2.5 text-sm text-ink">
-            <input type="checkbox" className="mt-0.5" checked={shared} onChange={(e) => setShared(e.target.checked)} />
-            <span>
-              Share my notes
-              <span className="block text-xs text-ink/60">Anyone who can see this sketch reads your typed notes and the text of your voice notes. The recordings stay private.</span>
-            </span>
-          </label>
-          <label className="flex items-start gap-2.5 text-sm text-ink">
-            <input type="checkbox" className="mt-0.5" checked={rec.forCoach} onChange={(e) => rec.toggleCoach(e.target.checked)} />
-            <span>
-              Let the coach read my notes
-              <span className="block text-xs text-ink/60">As part of this sketch's journey, for your next feedback. Only the text goes.</span>
-            </span>
-          </label>
+          <p className="m-0 text-xs text-ink/60">Shared when the sketch is published: anyone who can see it reads your typed notes and the text of your voice notes. The recordings stay private.</p>
           {recording && <NoteRecorder kind={recording} onDone={(r) => { const k = recording; setRecording(null); rec.upload(k, r) }} onClose={() => setRecording(null)} />}
           <ConfirmDialog open={Boolean(removing)} title="Delete this note?"
             message={removing?.kind === 'clip' ? 'The clip will be deleted.' : 'The recording and its text will be deleted.'}
@@ -277,34 +250,16 @@ export default function SketchNotes({ sketch, owner }) {
 }
 
 /**
- * The Details tab (Edit Sketch, and New Sketch's details), under the typed
- * field note: "Keep it private" (checked: only the sketcher reads the notes;
- * the inverse of sketches.notes_shared), then the voice notes recorded for
- * this sketch. The microphone sits on the Field note label in EditSketch,
- * and starts a recording here through recordRequest (a counter). Dark panel.
+ * The recorded notes in Capture's Journal (dark panel), written down by the
+ * AI: field notes (kind 'voice'), or voice reflections (kind 'reflection',
+ * Reflection.jsx). The microphone sits on the label; it starts a recording
+ * here through recordRequest (a counter).
  */
-/** "Keep it private" for a sketch's notes, with its tip. Saved at once.
- * Sits on the Field note row in Details (SketchDetailsForm). */
-export function KeepPrivateToggle({ sketchId, notesShared }) {
-  const [shared, setShared] = useNotesShared(sketchId, notesShared)
-  return (
-    <div className="flex items-center gap-1.5 text-sm text-white">
-      <label className="flex items-center gap-2.5 text-white">
-        <input type="checkbox" checked={!shared} onChange={(e) => setShared(!e.target.checked)} className="h-4 w-4 accent-sc-guide" />
-        Keep it private
-      </label>
-      <InfoTip label="About Keep it private" align="right">
-        Checked: only you read your notes. Unchecked: anyone who can see this sketch reads your typed note and the text of your voice notes. The recordings always stay private.
-      </InfoTip>
-    </div>
-  )
-}
-
-export function DetailsVoiceNotes({ sketchId, recordRequest = 0 }) {
+export function DetailsVoiceNotes({ sketchId, recordRequest = 0, kind = 'voice' }) {
   const rec = useSketchNotes(sketchId)
   const [recording, setRecording] = useState(false)
   const [removing, setRemoving] = useState(null)
-  const voice = (rec.notes || []).filter((n) => n.kind === 'voice')
+  const voice = (rec.notes || []).filter((n) => n.kind === kind)
   const firstRequest = useRef(recordRequest)
   useEffect(() => {
     if (recordRequest !== firstRequest.current && sketchId) setRecording(true)
@@ -334,7 +289,7 @@ export function DetailsVoiceNotes({ sketchId, recordRequest = 0 }) {
           ))}
         </ul>
       )}
-      {recording && <NoteRecorder kind="voice" onDone={(r) => { setRecording(false); rec.upload('voice', r) }} onClose={() => setRecording(false)} />}
+      {recording && <NoteRecorder kind="voice" onDone={(r) => { setRecording(false); rec.upload(kind, r) }} onClose={() => setRecording(false)} />}
       <ConfirmDialog open={Boolean(removing)} title="Delete this voice note?" message="The recording and its text will be deleted."
         confirmLabel="Delete" cancelLabel="Keep it" onConfirm={async () => { const n = removing; setRemoving(null); await rec.remove(n) }}
         onCancel={() => setRemoving(null)} />

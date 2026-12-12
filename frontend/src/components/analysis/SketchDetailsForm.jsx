@@ -2,7 +2,8 @@ import Icon from '../common/Icon'
 import InfoTip from '../common/InfoTip'
 import LocationSearchField from '../common/LocationSearchField'
 import LocationMap from '../common/LocationMap'
-import { DetailsVoiceNotes, KeepPrivateToggle } from '../common/SketchNotes'
+import { DetailsVoiceNotes } from '../common/SketchNotes'
+import Reflection from '../common/Reflection'
 
 const NOTE_LIMIT = 500
 
@@ -116,30 +117,36 @@ export default function SketchDetailsForm({ d, sketch, extra = null, locationUnc
           </div>
         )}
 
+        {/* Field notes: about the place. They follow the sketch (December
+            12, 2026); the personal part is the Personal Reflection below. */}
         <div className="flex flex-col gap-2">
           <span className="flex items-center gap-2">
-            <label htmlFor="field-note" className="sc-field-label">Field note</label>
+            <label htmlFor="field-note" className="sc-field-label">Field notes</label>
             {/* Record a note: the AI writes it down (DetailsVoiceNotes). */}
             <button type="button" onClick={() => d.setRecordRequest((n) => n + 1)} aria-label="Record a note" title="Record a note"
               className="flex h-8 w-8 items-center justify-center rounded-full text-sc-text3 hover:bg-white/10 hover:text-white">
               <Icon name="mic" size={18} />
             </button>
-            {/* Keep it private covers the typed note and the voice notes. */}
-            <span className="ml-auto"><KeepPrivateToggle sketchId={sketch.id} notesShared={sketch.notes_shared} /></span>
+            <Icon name="globe" size={15} className="ml-auto text-sc-text3" alt="Shared with the sketch" />
           </span>
+          <span className="text-sm text-sc-text2">What is interesting about this place?</span>
           <textarea
             id="field-note"
             value={d.fieldNotes}
             maxLength={NOTE_LIMIT}
             onChange={(e) => d.setFieldNotes(e.target.value)}
-            placeholder="Weather, sounds, who stopped to watch, how long you stayed…"
+            placeholder="Describe the surroundings, atmosphere or interesting details…"
             rows={4}
             className="sc-field min-h-[7rem] resize-y leading-normal"
           />
           {d.fieldNotes && <span className="self-end text-sm font-semibold text-sc-text3">{d.fieldNotes.length} / {NOTE_LIMIT}</span>}
           {/* The recorded notes, written down by the AI. */}
           <DetailsVoiceNotes sketchId={sketch.id} recordRequest={d.recordRequest} />
+          <span className="text-sm text-sc-text3">Shared when the sketch is published.</span>
         </div>
+
+        {/* Only once the final is in (December 12, 2026). */}
+        {sketch.final_sketch_url && <Reflection sketchId={sketch.id} dark />}
 
         {extra}
 

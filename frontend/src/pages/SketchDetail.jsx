@@ -16,6 +16,7 @@ import FeedbackBlock from '../components/common/FeedbackBlock'
 import PaletteBars from '../components/common/PaletteBars'
 import ShareButtons from '../components/common/ShareButtons'
 import SketchNotes from '../components/common/SketchNotes'
+import Reflection from '../components/common/Reflection'
 import { sketchCaptions, sketchCarousel } from '../lib/shareSketch'
 import UploadSketchModal from '../components/common/UploadSketchModal'
 import { StudiesSection } from '../components/common/StudiesSection'
@@ -458,8 +459,14 @@ export default function SketchDetail() {
         )}
       </section>
 
-      {/* ---- Field notes: typed and recorded, private unless shared ---- */}
+      {/* ---- Field notes: typed and recorded; they follow the sketch ---- */}
       <div id="sec-notes"><SketchNotes sketch={s} owner={viewer === 'owner'} /></div>
+
+      {/* ---- Personal Reflection: the owner's alone, once the final is in
+          (December 12, 2026). Others never get it from the backend. ---- */}
+      {viewer === 'owner' && s.final_sketch_url && (
+        <div id="sec-reflection" className="max-w-[720px]"><Reflection sketchId={s.id} /></div>
+      )}
 
       {/* ---- Group 3: The sketch: progress sketches, the final, feedback.
           Right after the notes (December 8, 2026): the result first, then
