@@ -2,11 +2,7 @@ import Icon from '../common/Icon'
 import InfoTip from '../common/InfoTip'
 import LocationSearchField from '../common/LocationSearchField'
 import LocationMap from '../common/LocationMap'
-import { useState } from 'react'
-import { DetailsVoiceNotes, useSketchNotes } from '../common/SketchNotes'
-import Reflection from '../common/Reflection'
-
-const NOTE_LIMIT = 500
+import JournalCard from '../common/JournalCard'
 
 function locationText(location) {
   if (!location) return ''
@@ -120,10 +116,10 @@ export default function SketchDetailsForm({ d, sketch, extra = null, locationUnc
 
         {/* Field Notes and Personal Reflection: the same cards as on the
             sketch page (December 12, 2026), stacked, Field Notes first. */}
-        <FieldNotesCard d={d} sketchId={sketch.id} />
+        <JournalCard kind="field" sketchId={sketch.id} dark value={d.fieldNotes} onChange={d.setFieldNotes} />
 
         {/* Only once the final is in (December 12, 2026). */}
-        {sketch.final_sketch_url && <Reflection sketchId={sketch.id} dark />}
+        {sketch.final_sketch_url && <JournalCard kind="reflection" sketchId={sketch.id} dark />}
 
         {extra}
 
@@ -164,61 +160,3 @@ export default function SketchDetailsForm({ d, sketch, extra = null, locationUnc
   )
 }
 
-/**
- * Field Notes in Capture's Journal (December 12, 2026): a card like the
- * Personal Reflection's, collapsed until opened. The typed note autosaves
- * as before (useSketchDetails, d); voice notes record through
- * DetailsVoiceNotes. They follow the sketch: shared when it is published.
- */
-function FieldNotesCard({ d, sketchId }) {
-  const [open, setOpen] = useState(false)
-  const rec = useSketchNotes(open ? null : sketchId) // the count, while collapsed
-  const voiceCount = (rec.notes || []).filter((n) => n.kind === 'voice').length
-  const typed = (d.fieldNotes || '').trim()
-
-  return (
-    <section className="flex flex-col gap-3 rounded-xl border-[1.5px] border-sc-border p-4" aria-label="Field Notes">
-      <div className="flex items-center gap-2">
-        <Icon name="location-outline" size={18} className="text-white" />
-        <h3 className="m-0 flex-1 text-base font-bold text-white">Field Notes</h3>
-        <span className="flex items-center gap-1.5 text-sm text-sc-text3"><Icon name="globe" size={14} /> Shared</span>
-      </div>
-
-      {!open ? (
-        <>
-          {typed
-            ? <p className="m-0 line-clamp-3 whitespace-pre-line text-base leading-relaxed text-sc-text2">{d.fieldNotes}</p>
-            : <p className="m-0 text-sm text-sc-text2">What is interesting about this place?</p>}
-          {voiceCount > 0 && <p className="m-0 text-sm text-sc-text3">{voiceCount === 1 ? 'One voice note.' : `${voiceCount} voice notes.`}</p>}
-          <button type="button" onClick={() => setOpen(true)}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-sc-strong text-sm font-semibold text-white hover:bg-white/5">
-            {typed || voiceCount ? <><Icon name="edit" size={15} /> Edit field notes</> : <><Icon name="plus" size={15} /> Add field notes</>}
-          </button>
-        </>
-      ) : (
-        <>
-          <label htmlFor="field-note" className="text-sm text-sc-text2">What is interesting about this place?</label>
-          <textarea
-            id="field-note"
-            value={d.fieldNotes}
-            maxLength={NOTE_LIMIT}
-            onChange={(e) => d.setFieldNotes(e.target.value)}
-            placeholder="Describe the surroundings, atmosphere or interesting details…"
-            rows={4}
-            className="sc-field min-h-[7rem] resize-y py-2.5 leading-normal"
-          />
-          {d.fieldNotes && <span className="self-end text-sm font-semibold text-sc-text3">{d.fieldNotes.length} / {NOTE_LIMIT}</span>}
-          {/* Record a note: the AI writes it down (DetailsVoiceNotes). */}
-          <button type="button" onClick={() => d.setRecordRequest((n) => n + 1)}
-            className="flex items-center gap-2 self-start text-sm font-semibold text-sc-text2">
-            <Icon name="mic" size={16} /> Record note
-          </button>
-          <DetailsVoiceNotes sketchId={sketchId} recordRequest={d.recordRequest} />
-          {/* Typed notes save as you go, so this only folds the card. */}
-          <button type="button" onClick={() => setOpen(false)} className="self-start text-sm font-semibold text-sc-text3 hover:text-white">Close</button>
-        </>
-      )}
-      <p className="m-0 flex items-center gap-1.5 text-sm text-sc-text3"><Icon name="globe" size={13} /> Shared when the sketch is published.</p>
-    </section>
-  )
-}

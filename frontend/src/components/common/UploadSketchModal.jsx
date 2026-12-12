@@ -10,7 +10,7 @@ import { shrinkPhoto } from '../../lib/shrinkPhoto'
 import { imageUrl as mediaUrl } from '../../lib/media'
 import Dock from './Dock'
 import RightsNote from './RightsNote'
-import Reflection from './Reflection'
+import JournalCard from './JournalCard'
 import { useAuth } from './AuthContext'
 
 /**
@@ -333,7 +333,7 @@ export default function UploadSketchModal({ sketch, upload = null, imageUrl, onC
           {/* Personal Reflection: once the sketch has its final, or with the
               final being added now (held until it is saved). */}
           {(hasFinal || kind === 'final') && (
-            <Reflection ref={reflectionRef} sketchId={sketch.id} dark deferred={!hasFinal} />
+            <JournalCard ref={reflectionRef} kind="reflection" sketchId={sketch.id} dark deferred={!hasFinal} />
           )}
           <RightsNote dark name={profile?.display_name || profile?.username} />
           {finalBlocked && <p className="text-base text-sc-text3">Feedback on your last final sketch is still on its way. Save these as progress sketches now, or wait a minute.</p>}

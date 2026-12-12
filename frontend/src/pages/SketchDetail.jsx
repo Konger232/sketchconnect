@@ -15,8 +15,7 @@ import Comments from '../components/common/Comments'
 import FeedbackBlock from '../components/common/FeedbackBlock'
 import PaletteBars from '../components/common/PaletteBars'
 import ShareButtons from '../components/common/ShareButtons'
-import SketchNotes from '../components/common/SketchNotes'
-import Reflection from '../components/common/Reflection'
+import JournalCard from '../components/common/JournalCard'
 import { sketchCaptions, sketchCarousel } from '../lib/shareSketch'
 import UploadSketchModal from '../components/common/UploadSketchModal'
 import { StudiesSection } from '../components/common/StudiesSection'
@@ -464,7 +463,7 @@ export default function SketchDetail() {
           final is in (others never get it from the backend). Side by side
           on a computer; stacked on a phone, Field Notes first. ---- */}
       {(() => {
-        const notes = <SketchNotes sketch={s} owner={viewer === 'owner'} />
+        const notes = <JournalCard kind="field" sketchId={s.id} sketch={s} owner={viewer === 'owner'} />
         const reflection = viewer === 'owner' && s.final_sketch_url
         const hasNotes = viewer === 'owner' || (s.field_notes || '').trim() || (s.shared_notes || []).length > 0
         if (!hasNotes && !reflection) return null
@@ -473,7 +472,7 @@ export default function SketchDetail() {
             <h2 className="ed-kicker m-0">Journal</h2>
             <div className={`grid items-start gap-4 ${reflection ? 'md:grid-cols-2' : 'max-w-[720px]'}`}>
               {notes}
-              {reflection && <Reflection sketchId={s.id} />}
+              {reflection && <JournalCard kind="reflection" sketchId={s.id} />}
             </div>
           </section>
         )
