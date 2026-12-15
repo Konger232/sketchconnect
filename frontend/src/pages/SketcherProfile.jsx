@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import BasePage, { PageMessage } from '../components/common/BasePage'
 import Button from '../components/common/Button'
+import SectionNav from '../components/common/SectionNav'
 import Icon from '../components/common/Icon'
 import SketchListMapView from '../components/common/SketchListMapView'
 import { useAuth } from '../components/common/AuthContext'
@@ -52,6 +53,7 @@ export default function SketcherProfile({ username: usernameProp }) {
   const [filter, setFilter] = useState('') // the search bar over the sketches
   const [bagPhoto, setBagPhoto] = useState(0) // the bag photo shown
   const [wishlist, setWishlist] = useState([]) // the owner's wish list (item 44)
+  const heroRef = useRef(null) // SectionNav shows once the page scrolls past it
   const [busyFollow, setBusyFollow] = useState(false)
 
   const viewer = page?.is_owner ? 'owner' : user ? 'member' : 'visitor'
@@ -215,9 +217,18 @@ export default function SketcherProfile({ username: usernameProp }) {
 
   return (
     <BasePage overlays={overlays}>
+      {/* The section bar (SectionNav), as on the sketch page (December 15,
+          2026). Sections that are not on the page are left out by the bar. */}
+      <SectionNav afterRef={heroRef} items={[
+        { id: 'sec-top', label: 'About' },
+        { id: 'sec-bag', label: viewer === 'owner' ? 'My bag' : 'Bag' },
+        { id: 'sec-palette', label: viewer === 'owner' ? 'My palette' : 'Palette' },
+        { id: 'sec-admired', label: 'Admired sketchers' },
+        { id: 'sec-sketches', label: viewer === 'owner' ? 'My sketches' : 'Sketches' },
+      ]} />
       {/* ---- 1. Hero ---- */}
       {/* With no final sketch to show, the profile stands alone, centred. */}
-      <section className={featured.length ? 'grid items-center gap-7 md:grid-cols-2 md:gap-14' : 'flex justify-center'}>
+      <section id="sec-top" ref={heroRef} className={featured.length ? 'grid items-center gap-7 md:grid-cols-2 md:gap-14' : 'flex justify-center'}>
         <div className="flex flex-col items-center gap-4 text-center md:px-6">
           {/* The profile photo, 80px; the smiley face without one. */}
           <Avatar url={page.avatar_url} className="h-20 w-20" />
@@ -252,7 +263,7 @@ export default function SketcherProfile({ username: usernameProp }) {
       </section>
 
       {/* ---- 2. What's in my bag (design doc, item 44) ---- */}
-      <section className="ed-section">
+      <section id="sec-bag" className="ed-section">
         <div className="ed-section-head">
           <h2 className="ed-kicker m-0">{viewer === 'owner' ? "What's in my bag" : `What's in ${firstName}'s bag`}</h2>
           {viewer === 'owner' && <Button variant="editorial" onClick={() => setPanel('kit')}>Edit gear</Button>}
@@ -311,7 +322,7 @@ export default function SketcherProfile({ username: usernameProp }) {
       {/* ---- My palette: the paints on the wheel and in their pans, as the
           tin is laid out (items 44, 45). The colour recipes mix from them. ---- */}
       {(viewer === 'owner' || favs.length > 0) && (
-        <section className="ed-section">
+        <section id="sec-palette" className="ed-section">
           <div className="ed-section-head">
             <h2 className="ed-kicker m-0">{viewer === 'owner' ? 'My palette' : `${firstName}'s palette`}</h2>
             {viewer === 'owner' && <Button variant="editorial" onClick={() => setPanel('palette')}>Edit palette</Button>}
@@ -359,7 +370,7 @@ export default function SketcherProfile({ username: usernameProp }) {
 
       {/* ---- 3. Admired sketchers (owner only) ---- */}
       {viewer === 'owner' && (
-        <section className="ed-section">
+        <section id="sec-admired" className="ed-section">
           <div className="ed-section-head">
             <h2 className="ed-kicker m-0">Admired sketchers</h2>
             <span className="flex items-center gap-3">
@@ -399,7 +410,7 @@ export default function SketcherProfile({ username: usernameProp }) {
       )}
 
       {/* ---- 4. The sketches ---- */}
-      <section className="ed-section">
+      <section id="sec-sketches" className="ed-section">
         <div className="ed-section-head">
           <h2 className="ed-kicker m-0">The sketches</h2>
           {viewer === 'owner' && inProgress.length > 0 && (
