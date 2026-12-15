@@ -395,6 +395,36 @@ export function MarkRail({
   const [open, setOpen] = useState(true)
   const [sub, setSub] = useState(null) // 'color' | 'line' | null
 
+  // The rail can be dragged by its grip, anywhere over the photo (December
+  // 15, 2026). It is not saved: it is back at its corner whenever Explore
+  // opens, and when the rail is closed to "Tools" and opened again.
+  const railRef = useRef(null)
+  const [shift, setShift] = useState({ x: 0, y: 0 })
+  const drag = useRef(null)
+  const gripProps = {
+    onPointerDown(e) {
+      const el = railRef.current
+      const stage = el?.parentElement?.offsetParent
+      if (!el || !stage) return
+      e.stopPropagation() // not a mark on the photo
+      e.currentTarget.setPointerCapture(e.pointerId)
+      const r = el.getBoundingClientRect()
+      drag.current = { px: e.clientX, py: e.clientY, from: shift, base: { left: r.left - shift.x, right: r.right - shift.x, top: r.top - shift.y, bottom: r.bottom - shift.y }, stage: stage.getBoundingClientRect() }
+    },
+    onPointerMove(e) {
+      const d = drag.current
+      if (!d) return
+      e.stopPropagation()
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+      setShift({
+        x: clamp(d.from.x + e.clientX - d.px, d.stage.left - d.base.left, d.stage.right - d.base.right),
+        y: clamp(d.from.y + e.clientY - d.py, d.stage.top - d.base.top, d.stage.bottom - d.base.bottom),
+      })
+    },
+    onPointerUp(e) { e.stopPropagation(); drag.current = null },
+    onPointerCancel() { drag.current = null },
+  }
+
   if (!open) {
     return (
       <button type="button" className="rail-toggle" aria-expanded="false" aria-label="Plan tools" onClick={() => setOpen(true)}>
@@ -422,7 +452,16 @@ export function MarkRail({
   return (
     // A row along the bottom of the photo on a phone, where a column did not
     // fit a wide photo; a column on a computer (November 29, 2026).
-    <div className="rail flex-row md:flex-col" role="toolbar" aria-label="Plan tools">
+    <div ref={railRef} className="rail flex-row md:flex-col" role="toolbar" aria-label="Plan tools"
+      style={shift.x || shift.y ? { transform: `translate(${shift.x}px, ${shift.y}px)` } : undefined}>
+      <div {...gripProps} role="separator" aria-label="Drag to move the tools" title="Drag to move"
+        className="flex h-11 w-5 shrink-0 cursor-grab touch-none items-center justify-center self-center text-sc-muted active:cursor-grabbing">
+        <svg viewBox="0 0 8 16" width="8" height="16" fill="currentColor" aria-hidden="true">
+          <circle cx="2" cy="3" r="1.2" /><circle cx="6" cy="3" r="1.2" />
+          <circle cx="2" cy="8" r="1.2" /><circle cx="6" cy="8" r="1.2" />
+          <circle cx="2" cy="13" r="1.2" /><circle cx="6" cy="13" r="1.2" />
+        </svg>
+      </div>
       {button('pen', 'Pen', 'pen', { 'aria-pressed': tool === 'pen' && !sub, onClick: () => pick('pen') })}
       <div className="relative">
         {button('color', 'Color', 'color', {
@@ -476,7 +515,7 @@ export function MarkRail({
         type="button"
         aria-label="Close plan tools"
         className="flex h-11 w-[var(--rail-button)] items-center justify-center rounded-xl text-sc-muted hover:text-white"
-        onClick={() => { setSub(null); setOpen(false) }}
+        onClick={() => { setSub(null); setShift({ x: 0, y: 0 }); setOpen(false) }}
       >
         <Icon name="close" size={14} />
       </button>
