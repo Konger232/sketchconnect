@@ -69,6 +69,9 @@ export default function NavDrawer({ open, onClose }) {
               <Link to="/capture" state={captureLinkState} onClick={onClose} className={linkStyle}>
                 <img src={icoCamera} alt="" className="h-5 w-5" /> Capture
               </Link>
+              <Link to="/explore" onClick={onClose} className={linkStyle}>
+                <img src={icoAnchor} alt="" className="h-5 w-5" /> Explore
+              </Link>
               <Link to="/events" onClick={onClose} className={linkStyle}>
                 <img src={icoCalendar} alt="" className="h-5 w-5" /> Events
               </Link>
