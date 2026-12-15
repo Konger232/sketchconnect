@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import smiley from '../../assets/images/ico-profile.png'
 import { imageUrl } from '../../lib/media'
 
@@ -10,10 +11,14 @@ import { imageUrl } from '../../lib/media'
  *   className  size and border (e.g. 'h-9 w-9')
  */
 export default function Avatar({ url, className = 'h-9 w-9', alt = '' }) {
+  // A picture that fails to load (a Google link that expired, a missing
+  // file) shows the smiley, never a broken image (December 15, 2026).
+  const [failed, setFailed] = useState(false)
+  useEffect(() => { setFailed(false) }, [url])
   return (
     <span className={`ed-avatar inline-flex shrink-0 items-center justify-center ${className}`}>
-      {url
-        ? <img src={imageUrl(url)} alt={alt} className="h-full w-full object-cover" />
+      {url && !failed
+        ? <img src={imageUrl(url)} alt={alt} referrerPolicy="no-referrer" onError={() => setFailed(true)} className="h-full w-full object-cover" />
         : <img src={smiley} alt={alt} className="h-[70%] w-[70%] object-contain" />}
     </span>
   )
