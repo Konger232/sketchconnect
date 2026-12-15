@@ -100,11 +100,12 @@ export function noteOrigin(note) {
   return note.edited ? 'Recorded · edited' : 'Recorded'
 }
 
-export function NoteRow({ note, owner, onChange, onDelete }) {
+export function NoteRow({ note, owner, onChange, onDelete, onSaveText }) {
   const [src, setSrc] = useState(null)
   const [loading, setLoading] = useState(false)
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(note.transcript || '')
+  const [error, setError] = useState(null)
   useEffect(() => () => { if (src) URL.revokeObjectURL(src) }, [src])
   useEffect(() => { if (!editing) setText(note.transcript || '') }, [note.transcript, editing])
 
@@ -118,14 +119,24 @@ export function NoteRow({ note, owner, onChange, onDelete }) {
     } finally { setLoading(false) }
   }
   async function save() {
-    const { data } = await api.patch(`/api/notes/${note.id}`, { transcript: text })
-    onChange(data)
-    setEditing(false)
+    setError(null)
+    try {
+      if (onSaveText) await onSaveText(note, text) // the typed note: saved by the card
+      else {
+        const { data } = await api.patch(`/api/notes/${note.id}`, { transcript: text })
+        onChange(data)
+      }
+      setEditing(false)
+    } catch (err) {
+      const d = err.response?.data?.detail
+      setError(typeof d === 'string' ? d : 'Could not save. Try again.')
+    }
   }
 
   const typed = note.kind === 'typed'
   const voice = note.kind === 'voice' || note.kind === 'reflection' // a voice reflection reads the same
   const recorded = !typed
+  const editable = voice || typed // the same edit box: Save and Cancel
   return (
     <li className="flex flex-col gap-2 border-b border-[var(--ed-row-rule)] py-3 last:border-0">
       <div className="flex items-center gap-2.5">
@@ -140,8 +151,8 @@ export function NoteRow({ note, owner, onChange, onDelete }) {
             {loading ? 'Loading…' : 'Play'}
           </button>
         )}
-        {owner && recorded && (
-          <button type="button" onClick={() => onDelete(note)} aria-label="Delete this note" className="text-ink/50 hover:text-ink">
+        {owner && (
+          <button type="button" onClick={() => onDelete(note)} aria-label={typed ? 'Delete the typed note' : 'Delete this note'} className="text-ink/50 hover:text-ink">
             <Icon name="delete" size={16} />
           </button>
         )}
@@ -149,25 +160,25 @@ export function NoteRow({ note, owner, onChange, onDelete }) {
       {src && (voice
         ? <audio src={src} controls autoPlay className="w-full" />
         : <video src={src} controls autoPlay playsInline className="w-full rounded-md bg-black" />)}
-      {typed && <p className="m-0 whitespace-pre-line text-base leading-relaxed text-ink">{note.transcript}</p>}
-      {voice && (
-        note.transcript_status === 'pending' ? <p className="m-0 animate-pulse text-sm text-ink/55">Writing it down…</p>
+      {editable && (
+        voice && note.transcript_status === 'pending' ? <p className="m-0 animate-pulse text-sm text-ink/55">Writing it down…</p>
           : editing ? (
             <div className="flex flex-col gap-2">
               <textarea className="field-input min-h-[96px]" value={text} onChange={(e) => setText(e.target.value)} />
               <div className="flex gap-2">
                 <Button variant="editorialSolid" size="sm" onClick={save}>Save</Button>
-                <Button variant="editorial" size="sm" onClick={() => setEditing(false)}>Cancel</Button>
+                <Button variant="editorial" size="sm" onClick={() => { setText(note.transcript || ''); setError(null); setEditing(false) }}>Cancel</Button>
               </div>
+              {error && <p className="m-0 text-sm text-accent">{error}</p>}
             </div>
           ) : (
             <div className="flex items-start gap-2">
               <p className="m-0 flex-1 whitespace-pre-line text-base leading-relaxed text-ink">
-                {note.transcript_status === 'failed' ? <span className="text-ink/55">Could not write this one down. Play it, or type it in.</span>
-                  : note.transcript || <span className="text-ink/55">No words were made out.</span>}
+                {voice && note.transcript_status === 'failed' ? <span className="text-ink/55">Could not write this one down. Play it, or type it in.</span>
+                  : note.transcript || (voice ? <span className="text-ink/55">No words were made out.</span> : '')}
               </p>
               {owner && (
-                <button type="button" onClick={() => setEditing(true)} aria-label="Edit the text" className="text-ink/50 hover:text-ink">
+                <button type="button" onClick={() => setEditing(true)} aria-label={typed ? 'Edit the typed note' : 'Edit the text'} className="text-ink/50 hover:text-ink">
                   <Icon name="edit" size={15} />
                 </button>
               )}

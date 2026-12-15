@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import ConfirmDialog from './ConfirmDialog'
+import Button from './Button'
 import Icon from './Icon'
 import NoteRecorder from './NoteRecorder'
 import { api } from '../../lib/api'
@@ -62,7 +63,6 @@ const JournalCard = forwardRef(function JournalCard(
   const [saved, setSaved] = useState(kind === 'field' ? (sketch?.field_notes || '') : '')
   const [draft, setDraft] = useState(saved)
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false) // autosaving
   const [error, setError] = useState(null)
   const [recording, setRecording] = useState(false)
   const [held, setHeld] = useState([]) // deferred recordings
@@ -93,7 +93,7 @@ const JournalCard = forwardRef(function JournalCard(
     },
   }), [draft, held, sketchId, k])
 
-  const text = controlled ? (value || '') : draft
+  const text = draft // while the box is open; Capture's field notes commit it on Save
   const shownText = controlled ? (value || '') : saved
   const voice = owner
     ? (rec.notes || []).filter((n) => n.kind === k.voiceKind)
@@ -104,14 +104,17 @@ const JournalCard = forwardRef(function JournalCard(
   // Autosave (December 12, 2026): a moment after typing stops, on the x,
   // and when the card goes away (Done, Close). A refusal (the content
   // check) shows here and the text stays, to reword it.
-  const autosave = !controlled && !deferred && owner
+  // The sketch page's own boxes save with Save and Cancel, like a recording's text.
+  const explicit = !deferred && owner
+  const [saving, setSaving] = useState(false)
   const latest = useRef({ draft, saved })
   latest.current = { draft, saved }
   async function save() {
+    if (controlled) { onChange(latest.current.draft.trim()); return true } // the details form saves it
     const t0 = latest.current.draft.trim()
     if (t0 === latest.current.saved.trim()) return true
-    setBusy(true)
     setError(null)
+    setSaving(true)
     try {
       const t = await k.save(sketchId, t0)
       setSaved(t)
@@ -120,21 +123,42 @@ const JournalCard = forwardRef(function JournalCard(
       const d = err.response?.data?.detail
       setError(typeof d === 'string' ? d : 'Could not save. Try again.')
       return false
-    } finally { setBusy(false) }
+    } finally { setSaving(false) }
   }
-  useEffect(() => {
-    if (!autosave || !open || draft.trim() === saved.trim()) return
-    const t = setTimeout(save, 1000)
-    return () => clearTimeout(t)
-  }, [draft, open]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => {
-    const { draft: d, saved: sv } = latest.current
-    if (autosave && d.trim() !== sv.trim()) k.save(sketchId, d.trim()).catch(() => {})
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   async function close() {
-    if (autosave && !(await save())) return // refused: stay open
     setError(null)
     setOpen(false)
+  }
+  async function saveAndClose() {
+    if (await save()) close() // refused: stay open, to reword it
+  }
+  function cancel() {
+    setDraft(controlled ? (value || '') : saved)
+    close()
+  }
+  // Deleting what was typed: the text is cleared (the recordings are separate).
+  async function removeTyped() {
+    if (controlled) { onChange(''); return }
+    try {
+      const t = await k.save(sketchId, '')
+      setSaved(t)
+      setDraft(t)
+    } catch (err) {
+      const d = err.response?.data?.detail
+      setError(typeof d === 'string' ? d : 'Could not delete. Try again.')
+    }
+  }
+  // Edit on the typed note's row, with Save and Cancel like a recording's text.
+  async function saveTyped(_note, t) {
+    const v = await k.save(sketchId, t.trim())
+    setSaved(v)
+    setDraft(v)
+  }
+  async function confirmRemove() {
+    const n = removing
+    setRemoving(null)
+    if (n.kind === 'typed') await removeTyped()
+    else await rec.remove(n)
   }
   function recorded(r) {
     setRecording(false)
@@ -166,6 +190,11 @@ const JournalCard = forwardRef(function JournalCard(
               <span className={`block text-xs font-semibold ${c.quiet}`}>Typed</span>
               <span className="whitespace-pre-line">{typedEntry.transcript}</span>
             </span>
+            {owner && (
+              <button type="button" onClick={() => setRemoving(typedEntry)} aria-label="Delete the typed note" className={`${c.quiet} hover:text-white`}>
+                <Icon name="delete" size={15} />
+              </button>
+            )}
           </li>
         )}
         {voice.map((n) => (
@@ -197,7 +226,7 @@ const JournalCard = forwardRef(function JournalCard(
       </ul>
     ) : (
       <ul className="m-0 list-none p-0">
-        {withTyped && typedEntry && <NoteRow note={typedEntry} owner={owner} onDelete={setRemoving} onChange={rec.replace} />}
+        {withTyped && typedEntry && <NoteRow note={typedEntry} owner={owner} onDelete={setRemoving} onChange={rec.replace} onSaveText={saveTyped} />}
         {voice.map((n) => <NoteRow key={n.id} note={n} owner={owner} onDelete={setRemoving} onChange={rec.replace} />)}
       </ul>
     )
@@ -218,7 +247,7 @@ const JournalCard = forwardRef(function JournalCard(
       ) : !open ? (
         <>
           <p className={`m-0 text-sm ${c.text}`}>{k.blurb}</p>
-          <button type="button" onClick={() => setOpen(true)}
+          <button type="button" onClick={() => { setDraft(controlled ? (value || '') : saved); setOpen(true) }}
             className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-full border-[1.5px] text-sm font-semibold ${c.pill}`}>
             <Icon name={count && k.edit.startsWith('Edit') ? 'edit' : 'plus'} size={15} /> {count ? k.edit : k.add}
           </button>
@@ -228,16 +257,32 @@ const JournalCard = forwardRef(function JournalCard(
           <label htmlFor={`${kind}-${sketchId}`} className={`text-sm ${c.text}`}>{k.prompt}</label>
           <div className="relative">
             <textarea id={`${kind}-${sketchId}`} value={text} maxLength={k.limit} rows={4} placeholder={k.placeholder} className={`${c.field} pr-9`}
-              onChange={(e) => (controlled ? onChange(e.target.value) : setDraft(e.target.value))} />
+              onChange={(e) => setDraft(e.target.value)} />
             {/* Fold the card: the placeholder's colour. */}
-            <button type="button" onClick={close} aria-label={`Close ${k.title}`} title="Close"
+            {!explicit && <button type="button" onClick={close} aria-label={`Close ${k.title}`} title="Close"
               className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full ${c.x}`}>
               <Icon name="close" size={14} />
-            </button>
+            </button>}
           </div>
+          {explicit && (
+            <div className="flex gap-2">
+              {dark ? (
+                <>
+                  <button type="button" onClick={saveAndClose} disabled={saving}
+                    className="min-h-9 rounded-md bg-white px-4 text-sm font-semibold text-black disabled:opacity-50">Save</button>
+                  <button type="button" onClick={cancel} className={`min-h-9 rounded-md border-[1.5px] px-4 text-sm font-semibold ${c.pill}`}>Cancel</button>
+                </>
+              ) : (
+                <>
+                  <Button variant="editorialSolid" size="sm" onClick={saveAndClose} disabled={saving}>Save</Button>
+                  <Button variant="editorial" size="sm" onClick={cancel}>Cancel</Button>
+                </>
+              )}
+            </div>
+          )}
           {controlled && text && <span className={`self-end text-sm font-semibold ${c.quiet}`}>{text.length} / {k.limit}</span>}
           <button type="button" onClick={() => setRecording(true)} disabled={rec.saving}
-            className={`flex items-center gap-2 self-start text-sm font-semibold ${c.text} disabled:opacity-50`}>
+            className={`flex min-h-11 items-center gap-2 self-start rounded-full border-[1.5px] px-4 text-sm font-semibold disabled:opacity-50 ${c.pill}`}>
             <Icon name="mic" size={16} /> {k.record}
           </button>
           {rec.saving && <p className={`m-0 animate-pulse text-sm ${c.quiet}`}>Saving the recording…</p>}
@@ -245,7 +290,6 @@ const JournalCard = forwardRef(function JournalCard(
           {entries(false)}
           {error && <p className="m-0 text-sm text-accent">{error}</p>}
           {deferred && <p className={`m-0 text-sm ${c.quiet}`}>Saved with your final sketch.</p>}
-          {autosave && busy && <p className={`m-0 animate-pulse text-sm ${c.quiet}`}>Saving…</p>}
         </>
       )}
       {owner && <p className={`m-0 flex items-center gap-1.5 text-sm ${c.quiet}`}><Icon name={k.badgeIcon} size={13} /> {k.footer}</p>}
@@ -253,8 +297,10 @@ const JournalCard = forwardRef(function JournalCard(
       {owner && !open && entries(true)}
 
       {recording && <NoteRecorder kind="voice" onDone={recorded} onClose={() => setRecording(false)} />}
-      <ConfirmDialog open={Boolean(removing)} title="Delete this recording?" message="The recording and its text will be deleted."
-        confirmLabel="Delete" cancelLabel="Keep it" onConfirm={async () => { const n = removing; setRemoving(null); await rec.remove(n) }}
+      <ConfirmDialog open={Boolean(removing)}
+        title={removing?.kind === 'typed' ? 'Delete this note?' : 'Delete this recording?'}
+        message={removing?.kind === 'typed' ? 'The typed note will be deleted.' : 'The recording and its text will be deleted.'}
+        confirmLabel="Delete" cancelLabel="Keep it" onConfirm={confirmRemove}
         onCancel={() => setRemoving(null)} />
     </section>
   )
