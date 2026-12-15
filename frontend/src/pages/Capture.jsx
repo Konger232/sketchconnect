@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import Button from '../components/common/Button'
 import Icon from '../components/common/Icon'
 import ConfirmDialog from '../components/common/ConfirmDialog'
+import { useAuth } from '../components/common/AuthContext'
 import SketchModal from '../components/common/SketchModal'
 import PhotoDropzone from '../components/common/PhotoDropzone'
 import ToolRow from '../components/analysis/ToolRow'
@@ -732,6 +733,7 @@ export default function Capture() {
       ? OFFLINE_MESSAGE
       : `${saveFailed(failure.err)} Close again to leave without them.`)
   }
+  const { profile } = useAuth()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   async function deleteSketch() {
     setConfirmingDelete(false)
@@ -748,7 +750,9 @@ export default function Capture() {
       }
     }
     notifySketchesChanged()
-    navigate(behind(sketchId) || '/')
+    // Back to where the sketcher was; from the deleted sketch's own page, to
+    // My Studio (December 15, 2026), not Home.
+    navigate(behind(sketchId) || (profile?.username ? `/sketchers/${profile.username}` : '/'))
   }
 
   // ===== RENDER =====
