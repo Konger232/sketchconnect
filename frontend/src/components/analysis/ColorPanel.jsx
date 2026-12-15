@@ -67,7 +67,7 @@ export default function ColorPanel({ shapes, onChange, paints, fromKit, selected
       )}
       </div>
 
-      <GamutWheel shapes={shapes} onChange={onChange} active={active} onActive={setActive} paints={paints} readOnly={readOnly} />
+      <GamutWheel shapes={shapes} onChange={onChange} active={active} onActive={setActive} paints={paints} readOnly={readOnly} className="max-md:!max-w-[220px]" />
 
       {!readOnly && (
         <>
