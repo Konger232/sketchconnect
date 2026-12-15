@@ -251,7 +251,7 @@ export default function Explore() {
         {/* The panel: the place search, the place pills and the sketches in
             view. A floating card on a computer; the white bottom sheet on a
             phone, folded down to the search. */}
-        <div ref={sheet.ref} style={sheet.style}
+        <div ref={sheet.ref} style={{ ...sheet.style, '--sheet-max-h-dynamic': '40dvh' }}
           className={`sc-sheet ${sheet.className} flex flex-col bg-white max-md:!z-[1100] md:absolute md:left-3 md:top-3 md:z-[1000] md:max-h-[calc(100%-24px)] md:w-[360px] md:rounded-xl md:shadow-lg ${
             sheetOpen ? '' : 'max-md:[&_.explore-more]:hidden'
           }`}>
